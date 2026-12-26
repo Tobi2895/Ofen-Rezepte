@@ -26,16 +26,40 @@ Die Zeiten sind Gesamtzeiten inkl. Vorheizen und Vorbereitung.
 
 ## Webseite
 
-Bei jeder Änderung auf `main` baut GitHub Actions aus allen Dateien in `rezepte/` automatisch die Webseite neu (`.github/workflows/webseite.yml`). Ein neues Rezept muss dafür nur als MD-Datei im Ordner `rezepte/` liegen.
+**https://tobi2895.github.io/Ofen-Rezepte/**
 
-Aufbau einer Rezeptdatei: Titel, kursive Zeile mit Gesamtzeit, **Zutaten**, **Schritte**, Tipps und „## Einkaufsliste“. Mengen immer für 2 Portionen, die Seite rechnet sie um. Gibt es eine Schnell-Variante, steht sie vor der Einkaufsliste als eigener Abschnitt „## Schnell-Variante (Wasserkocher)“ mit **Andere Zutaten** (nur was sich ändert) und **Schritte**.
+Mit Suche nach Zutaten, Portionen zum Umstellen, gemeinsamer Einkaufsliste, Wochenplan und Resteverwertung.
 
-Kommt eine neue Zutat dazu, die in keines der Regale passt, meldet der Lauf eine Warnung. Die Zuordnung steht in `website/logik.js`.
+Bei jeder Änderung auf `main` wird die Seite automatisch gebaut, auf PC, Android und iPhone getestet und veröffentlicht. Das dauert etwa 3–4 Minuten. Schlägt ein Test fehl, bleibt die bisherige Seite online.
 
-Nährwerte und Preis pro Portion sind Schätzungen aus der Tabelle in `website/naehrwerte.js`. Fehlt dort eine neue Zutat, schlägt ein Test fehl.
+## Neues Rezept
 
-Vorher laufen automatische Tests für PC, Android und iPhone (Safari): Sind alle Rezepte vollständig und in der Übersicht oben verlinkt? Funktionieren Suche, Zeitfilter und Einkaufsliste? Schlägt ein Test fehl, wird nichts veröffentlicht und die bisherige Seite bleibt online.
+1. Datei `rezepte/gericht-hauptzutat.md` anlegen, Aufbau siehe [Rezeptformat](docs/rezeptformat.md).
+2. Zeile in die Tabelle oben eintragen.
+3. Nach `main` hochladen, den Rest macht die Pipeline.
 
-Lokal testen: `cd website && npm ci && npx playwright install chromium webkit && npm run build && npm test`
+## Lokal ausprobieren
 
-Lokal ansehen: `cd website && npm ci && npm run build`, dann `website/dist/index.html` öffnen.
+```bash
+cd website
+npm ci
+npm run build
+python3 -m http.server 8000 --directory dist   # dann http://localhost:8000 öffnen
+```
+
+Tests:
+
+```bash
+cd website
+npx playwright install chromium webkit   # einmalig
+npm test
+```
+
+Der Webserver läuft, bis du ihn mit Strg+C beendest. Für die Tests ein zweites Terminal nehmen, sie starten ihren eigenen Server.
+
+## Doku
+
+- [Rezeptformat](docs/rezeptformat.md): wie eine Rezeptdatei aufgebaut ist
+- [Webseite](docs/webseite.md): Technik, Funktionen und häufige Anpassungen
+- [Offene Ideen](docs/ideen.md): was noch kommen könnte
+- [AGENTS.md](AGENTS.md): Anleitung für KI-Assistenten
