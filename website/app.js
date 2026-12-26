@@ -118,9 +118,16 @@ if (sheet) {
   const animate = async (change, still) => {
     if (still || !document.startViewTransition || calm()) return change();
     root.classList.add('lifting');
-    const t = document.startViewTransition(change);
+    let done = false;
+    const once = () => { if (!done) { done = true; change(); } };
+    const t = document.startViewTransition(once);
     t.ready.catch(() => {});
-    await t.finished.catch(() => {});
+    t.updateCallbackDone.catch(() => {});
+    // Sicherung: Kommt der Browser nicht in Gang, ohne Animation weitermachen
+    const late = setTimeout(() => { if (!done) { once(); t.skipTransition(); } }, 600);
+    const stuck = new Promise((r) => { setTimeout(() => { t.skipTransition(); r(); }, 2500); });
+    await Promise.race([t.finished.catch(() => {}), stuck]);
+    clearTimeout(late);
     root.classList.remove('lifting');
   };
 
