@@ -9,5 +9,7 @@ export default defineConfig({
   projects: [
     { name: 'PC', use: { ...devices['Desktop Chrome'] } },
     { name: 'Handy', use: { ...devices['Pixel 7'] } },
+    { name: 'iPhone', use: { ...devices['iPhone 15'] } },
+    { name: 'iPhone klein', use: { ...devices['iPhone SE'] } },
   ],
 });

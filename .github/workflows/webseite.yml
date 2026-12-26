@@ -27,9 +27,9 @@ jobs:
       - run: npm ci
       - name: Seite aus den Rezepten bauen
         run: npm run build
-      - name: Testbrowser installieren
-        run: npx playwright install --with-deps --only-shell chromium
-      - name: Webseite testen (PC und Handy)
+      - name: Testbrowser installieren (Chrome und Safari)
+        run: npx playwright install --with-deps chromium webkit
+      - name: Webseite testen (PC, Android und iPhone)
         run: npm test
       - name: Testbericht mit Screenshots speichern
         if: failure()

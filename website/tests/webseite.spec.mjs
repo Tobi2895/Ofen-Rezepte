@@ -15,7 +15,16 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(page.problems, 'Fehler im Browser').toEqual([]));
 
-const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+// Prüft jedes Element einzeln, damit auch Abgeschnittenes auffällt (.show ragt absichtlich hinaus)
+const expectFits = async (page) => {
+  const outside = await page.evaluate(() => [...document.querySelectorAll('body *')]
+    .filter((e) => !e.closest('.show') && !e.closest('svg svg, g, defs'))
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); })
+    .map((e) => `${e.tagName} ${e.className?.baseVal ?? e.className}`));
+  expect(outside, 'ragen aus dem Bildschirm').toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Seite ist breiter als der Bildschirm').toBe(true);
+  expect((await page.locator('.bar').boundingBox()).height, 'Leiste bricht um').toBeLessThan(70);
+};
 const accessible = async (page) => {
   for (const mode of ['dark', 'light']) {
     await page.evaluate((m) => { document.documentElement.dataset.theme = m; }, mode);
@@ -24,6 +33,12 @@ const accessible = async (page) => {
     expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`), `Barrierefreiheit (${mode})`).toEqual([]);
   }
 };
+
+test('Design-Dateien haben eine Version gegen veralteten Zwischenspeicher', async ({ page }) => {
+  await page.goto('');
+  await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href', /style\.css\?v=\w+$/);
+  await expect(page.locator('script[src]')).toHaveAttribute('src', /app\.js\?v=\w+$/);
+});
 
 test('README listet jedes Rezept', () => {
   const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
@@ -36,7 +51,7 @@ test.describe('Startseite', () => {
   test('zeigt alle Rezepte, passt auf den Bildschirm und ist barrierefrei', async ({ page }) => {
     await expect(page.locator('.card')).toHaveCount(slugs.length);
     for (const s of slugs) await expect(page.locator(`.card a[href="${url(s)}"]`)).toHaveCount(1);
-    expect(await fits(page), 'Seite ist breiter als der Bildschirm').toBe(true);
+    await expectFits(page);
     await accessible(page);
   });
 
@@ -76,7 +91,7 @@ for (const slug of slugs) {
     expect(await page.locator('.steps li').count(), 'Schritte').toBeGreaterThan(0);
     expect(await page.locator('.checks li').count(), 'Einkaufsliste').toBeGreaterThan(0);
     await expect(page.locator('.times'), 'Gesamtzeit').toContainText(/\d+ Min\./);
-    expect(await fits(page), 'Seite ist breiter als der Bildschirm').toBe(true);
+    await expectFits(page);
     await accessible(page);
   });
 }
@@ -112,8 +127,23 @@ test.describe('mit Animationen', () => {
   });
 });
 
-test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Leiste bleibt beim Scrollen oben und deckt den Text darunter ab', async ({ page }) => {
+  await page.goto(url(slugs[0]));
+  await page.evaluate(() => scrollTo(0, 500));
+  await expect.poll(async () => (await page.locator('.bar').boundingBox()).y).toBeLessThan(20);
+  for (const mode of ['dark', 'light']) {
+    const alpha = await page.evaluate((m) => {
+      document.documentElement.dataset.theme = m;
+      const colors = getComputedStyle(document.querySelector('.bar')).backgroundImage.match(/rgba?\([^)]+\)/g);
+      return Math.min(...colors.map((c) => Number(c.match(/[\d.]+/g)[3] ?? 1)));
+    }, mode);
+    expect(alpha, `Deckkraft (${mode})`).toBeGreaterThanOrEqual(0.85);
+  }
+});
+
+test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', async ({ page }) => {
+  // Zwischenablage nachbilden: Safari gibt sie im Test nicht zum Lesen frei
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }));
   await page.goto(url(slugs[0]));
   const boxes = page.locator('.checks input');
   const total = await boxes.count();
@@ -124,7 +154,7 @@ test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', 
 
   await page.getByRole('button', { name: 'Offene Sachen kopieren' }).click();
   await expect(page.locator('.said')).toHaveText(`${total - 1} Sachen kopiert`);
-  const copied = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+  const copied = (await page.evaluate(() => window.copied)).split('\n');
   expect(copied).toHaveLength(total - 1);
   expect(copied).not.toContain(first);
 

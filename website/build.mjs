@@ -1,4 +1,5 @@
 // Baut aus allen Dateien in rezepte/*.md eine statische Webseite nach website/dist/.
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,6 +94,9 @@ addEventListener('pagereveal', (e) => {
 });
 })();`;
 
+// Neuer Inhalt, neue Adresse: So mischt der Browser nie eine neue Seite mit altem Design aus dem Zwischenspeicher
+const versioned = (f) => `${f}?v=${createHash('sha256').update(readFileSync(join(here, f))).digest('hex').slice(0, 10)}`;
+
 const page = ({ title, root, body, cls, left }) => `<!doctype html>
 <html lang="de" data-theme="dark">
 <head>
@@ -104,8 +108,8 @@ const page = ({ title, root, body, cls, left }) => `<!doctype html>
 <link rel="icon" href="${icon}">
 <link rel="expect" href="#ende" blocking="render">
 <script>${early}</script>
-<link rel="stylesheet" href="${root}style.css">
-<script src="${root}app.js" defer></script>
+<link rel="stylesheet" href="${root}${versioned('style.css')}">
+<script src="${root}${versioned('app.js')}" defer></script>
 </head>
 <body class="${cls}">
 <nav class="bar glass">${left}
