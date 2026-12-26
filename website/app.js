@@ -61,9 +61,10 @@ if (finder) {
 }
 
 // Einkaufsliste: Haken bleiben auf diesem Gerät gespeichert
-const shop = document.querySelector('.shop');
-if (shop) {
-  const key = `einkauf:${document.querySelector('main').dataset.slug}`;
+const setupShop = (main) => {
+  const shop = main?.querySelector('.shop');
+  if (!shop) return;
+  const key = `einkauf:${main.dataset.slug}`;
   const boxes = [...shop.querySelectorAll('input')];
   const name = (b) => b.nextElementSibling.textContent;
   const said = shop.querySelector('.said');
@@ -89,5 +90,84 @@ if (shop) {
     } catch {
       said.textContent = 'Kopieren geht in diesem Browser nicht. Markiere die Liste und kopiere sie von Hand.';
     }
+  });
+};
+setupShop(document.querySelector('main[data-slug]'));
+
+// Rezept legt sich als Blatt über die Liste. Die Adresse ändert sich mit, damit Zurück und Teilen funktionieren.
+const sheet = document.querySelector('.sheet');
+if (sheet) {
+  const home = document.title;
+  const scroll = sheet.querySelector('.scroll');
+  const links = [...document.querySelectorAll('.card a')];
+  for (const a of links) a.href = a.href; // vollständige Adresse, weil sich die Seitenadresse gleich ändert
+  const pages = new Map();
+  const load = (url) => {
+    if (!pages.has(url)) {
+      const page = fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+        .then((html) => new DOMParser().parseFromString(html, 'text/html'));
+      page.catch(() => pages.delete(url));
+      pages.set(url, page);
+    }
+    return pages.get(url);
+  };
+  const animate = async (change, still) => {
+    if (still || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+    root.classList.add('lifting');
+    const t = document.startViewTransition(change);
+    t.ready.catch(() => {});
+    await t.finished.catch(() => {});
+    root.classList.remove('lifting');
+  };
+
+  let current; // Link des offenen Rezepts
+  const open = async (link, still) => {
+    current = link;
+    const page = await load(link.href);
+    if (current !== link) return;
+    const card = link;
+    card.classList.add('morph');
+    await animate(() => {
+      card.classList.remove('morph');
+      const main = document.importNode(page.querySelector('main'), true);
+      setupShop(main);
+      scroll.replaceChildren(main);
+      sheet.setAttribute('aria-label', main.querySelector('h1').textContent);
+      document.title = page.title;
+      if (!sheet.open) sheet.showModal();
+      scroll.scrollTop = 0;
+    }, still);
+  };
+  const close = async (still) => {
+    const card = current;
+    current = undefined;
+    if (!sheet.open) return;
+    await animate(() => {
+      sheet.close();
+      scroll.replaceChildren();
+      document.title = home;
+      if (!still) card?.classList.add('morph');
+    }, still);
+    card?.classList.remove('morph');
+  };
+
+  for (const a of links) {
+    a.addEventListener('pointerdown', () => load(a.href).catch(() => {}));
+    a.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // neuer Tab
+      e.preventDefault();
+      if (current) return;
+      open(a).then(() => {}, () => { location.href = a.href; });
+      history.pushState({ rezept: a.href }, '', a.href);
+    });
+  }
+  const back = () => { if (history.state?.rezept) history.back(); };
+  sheet.querySelector('.close').addEventListener('click', back);
+  sheet.addEventListener('cancel', (e) => { e.preventDefault(); back(); });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) back(); });
+  addEventListener('popstate', (e) => {
+    const link = links.find((a) => a.href === e.state?.rezept);
+    if (link) open(link, e.hasUAVisualTransition).catch(() => location.reload());
+    else close(e.hasUAVisualTransition);
   });
 }

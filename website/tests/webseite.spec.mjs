@@ -50,7 +50,7 @@ test.describe('Startseite', () => {
 
   test('zeigt alle Rezepte, passt auf den Bildschirm und ist barrierefrei', async ({ page }) => {
     await expect(page.locator('.card')).toHaveCount(slugs.length);
-    for (const s of slugs) await expect(page.locator(`.card a[href="${url(s)}"]`)).toHaveCount(1);
+    for (const s of slugs) await expect(page.locator(`.card a[href$="${url(s)}"]`)).toHaveCount(1);
     await expectFits(page);
     await accessible(page);
   });
@@ -59,8 +59,8 @@ test.describe('Startseite', () => {
     const search = page.getByLabel('Was hast du da?');
     const shown = page.locator('.card:visible');
     await search.fill('FETA');
-    await expect(page.locator(`.card a[href="${url('gnocchi-ratatouille-feta')}"]`)).toBeVisible();
-    await expect(page.locator(`.card a[href="${url('pilzrahm-spaetzle-champignons')}"]`)).toBeHidden();
+    await expect(page.locator(`.card a[href$="${url('gnocchi-ratatouille-feta')}"]`)).toBeVisible();
+    await expect(page.locator(`.card a[href$="${url('pilzrahm-spaetzle-champignons')}"]`)).toBeHidden();
     await search.fill('gibtesnicht');
     await expect(shown).toHaveCount(0);
     await expect(page.getByText('Kein Rezept passt dazu')).toBeVisible();
@@ -75,11 +75,47 @@ test.describe('Startseite', () => {
     expect(Math.max(...times)).toBeLessThanOrEqual(30);
   });
 
-  test('Klick öffnet das Rezept und führt zurück', async ({ page }) => {
+  test('Rezept öffnet sich über der Liste und schließt mit X, Zurück und Escape', async ({ page }) => {
+    const sheet = page.getByRole('dialog');
+    const card = page.locator('.card a').nth(5);
+    const start = page.url();
+    await page.getByLabel('Was hast du da?').fill('e'); // Suche muss erhalten bleiben
+    await card.scrollIntoViewIfNeeded();
+    const position = await page.evaluate(() => scrollY);
+    for (const how of ['X', 'Zurück', 'Escape']) {
+      await card.click();
+      await expect(sheet.getByRole('heading', { name: 'Zutaten' })).toBeVisible();
+      await expect(page).toHaveURL(/\/rezept\/.+\.html$/);
+      if (how === 'X') await sheet.getByRole('button', { name: 'Rezept schließen' }).click();
+      else if (how === 'Zurück') await page.goBack();
+      else await page.keyboard.press('Escape');
+      await expect(sheet, how).toBeHidden();
+      await expect(page).toHaveURL(start);
+      expect(Math.abs(await page.evaluate(() => scrollY) - position), 'Liste springt').toBeLessThan(3);
+      await expect(page.getByLabel('Was hast du da?')).toHaveValue('e');
+    }
+    await page.goForward();
+    await expect(sheet).toBeVisible();
+  });
+
+  test('Offenes Rezept passt, X liegt oben rechts, Haken bleiben, Neuladen klappt', async ({ page }) => {
     await page.locator('.card a').first().click();
-    await expect(page.getByRole('heading', { name: 'Zutaten' })).toBeVisible();
-    await page.getByRole('link', { name: 'Alle Rezepte' }).click();
-    await expect(page.locator('.card')).toHaveCount(slugs.length);
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await expectFits(page);
+    await accessible(page);
+    const x = await sheet.locator('.close').boundingBox();
+    const box = await sheet.boundingBox();
+    expect(box.x + box.width - (x.x + x.width), 'Abstand rechts').toBeLessThan(30);
+    expect(x.y - box.y, 'Abstand oben').toBeLessThan(30);
+    await sheet.locator('.checks input').first().check();
+    await sheet.locator('.close').click(); // auch nach dem Scrollen erreichbar
+    await expect(sheet).toBeHidden();
+    await page.locator('.card a').first().click();
+    await expect(sheet.locator('.checks input').first()).toBeChecked();
+    await page.reload(); // geteilter Link: eigene Seite
+    await expect(page.getByRole('link', { name: 'Alle Rezepte' })).toBeVisible();
+    await expect(page.locator('.checks input').first()).toBeChecked();
   });
 });
 
@@ -115,7 +151,10 @@ test('Dunkelmodus ist an, lässt sich ausschalten und bleibt gemerkt', async ({ 
 test.describe('mit Animationen', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
   test('Form wächst ins Rezept, Zutaten landen in der Form', async ({ page }) => {
-    await page.addInitScript(() => addEventListener('pagereveal', (e) => { window.moved = !!e.viewTransition; }));
+    await page.addInitScript(() => {
+      const start = document.startViewTransition?.bind(document);
+      if (start) document.startViewTransition = (f) => { window.moved = true; return start(f); };
+    });
     await page.goto('');
     await page.locator('.card a').first().click();
     await expect(page.getByRole('heading', { name: 'Zutaten' })).toBeVisible();
@@ -123,6 +162,8 @@ test.describe('mit Animationen', () => {
     expect(await page.locator('.top .drop').count()).toBeGreaterThan(0);
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'));
     expect(await page.locator('.top .drop').last().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).isIdentity)).toBe(true);
+    await page.getByRole('button', { name: 'Rezept schließen' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await page.getByRole('switch').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });

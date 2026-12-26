@@ -153,7 +153,8 @@ const index = (all) => page({
 ${all.map(card).join('\n')}
 </ul>
 <p class="empty glass" hidden>Kein Rezept passt dazu. Such nach einer anderen Zutat oder wähle mehr Zeit.</p>
-</main>`,
+</main>
+<dialog class="sheet"><button type="button" class="close" aria-label="Rezept schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="scroll"></div></dialog>`,
 });
 
 const checklist = (r) => r.shop.map((g) => `${g.title ? `<h3>${esc(g.title)}</h3>` : ''}<ul class="checks">
@@ -164,7 +165,7 @@ const recipe = (r) => page({
   title: `${r.title} – Ofen-Rezepte`, root: '../', cls: 'recipe', left: '<a class="back" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Alle Rezepte</a>',
   body: `<main data-slug="${esc(r.slug)}">
 <header class="top">
-${dish(r)}
+${dish(r, 'rezept')}
 <div class="title">
 <h1>${esc(r.title)}</h1>
 ${r.intro.map((i) => `<p class="intro">${i}</p>`).join('')}
