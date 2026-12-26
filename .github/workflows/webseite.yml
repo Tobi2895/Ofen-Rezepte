@@ -13,8 +13,15 @@ permissions:
 
 jobs:
   testen:
-    name: Bauen und testen
+    name: Test ${{ matrix.geraet }}
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: # alle Geräte gleichzeitig, jedes auf einem eigenen Rechner
+          - { geraet: PC, browser: chromium }
+          - { geraet: Handy, browser: chromium }
+          - { geraet: iPhone, browser: webkit }
+          - { geraet: iPhone klein, browser: webkit }
     timeout-minutes: 15
     defaults:
       run:
@@ -27,20 +34,20 @@ jobs:
       - run: npm ci
       - name: Seite aus den Rezepten bauen
         run: npm run build
-      - name: Testbrowser installieren (Chrome und Safari)
-        run: npx playwright install --with-deps chromium webkit
-      - name: Webseite testen (PC, Android und iPhone)
-        run: npm test
+      - name: Testbrowser installieren
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Webseite testen
+        run: npm test -- --project="${{ matrix.geraet }}"
       - name: Testbericht mit Screenshots speichern
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: testbericht
+          name: testbericht ${{ matrix.geraet }}
           path: website/playwright-report
           if-no-files-found: ignore
           retention-days: 14
       - name: Getestete Seite weitergeben
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && matrix.geraet == 'PC'
         uses: actions/upload-pages-artifact@v5
         with:
           path: website/dist

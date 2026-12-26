@@ -82,13 +82,29 @@ test('Blättern im offenen Rezept: Wischen, Pfeile und Pfeiltasten', async ({ pa
     await back.click();
   }
   await expect(title).toHaveText(names[1]);
-  await expect(sheet.locator('.scroll')).toHaveCount(1);
+  await expect(sheet.locator('.leaf')).toHaveCount(1);
   await expectFits(page);
   await expect(page).toHaveTitle(new RegExp(names[1].split(' ')[0]));
   await sheet.getByRole('button', { name: 'Rezept schließen' }).click(); // direkt zur Liste, nicht zum vorigen Rezept
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(list);
   await expect(page.locator('.card a').nth(1)).toBeInViewport();
+});
+
+test('Beim Wischen bewegt sich die ganze Karte mit X, die nächste liegt darunter', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Wischen gibt es nur am Handy');
+  await page.goto('');
+  await page.locator('.card a').first().click();
+  await expect(page.locator('.leaf h1')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const x = () => page.locator('.leaf .close').last().evaluate((e) => e.getBoundingClientRect().x);
+  const before = await x();
+  await page.evaluate(() => {
+    const fire = (type, clientX) => document.querySelector('.leaf h1').dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 7, pointerType: 'touch', clientX, clientY: 300 }));
+    fire('pointerdown', 300); fire('pointermove', 280); fire('pointermove', 180);
+  });
+  await expect(page.locator('.leaf')).toHaveCount(2);
+  expect(await x()).toBeLessThan(before - 60);
 });
 
 test('Blättern folgt der Suche', async ({ page }) => {
@@ -184,7 +200,7 @@ test.describe('Startseite', () => {
     await expectFits(page);
     await accessible(page);
     const x = await sheet.locator('.close').boundingBox();
-    const box = await sheet.boundingBox();
+    const box = await sheet.locator('.leaf').boundingBox();
     expect(box.x + box.width - (x.x + x.width), 'Abstand rechts').toBeLessThan(30);
     expect(x.y - box.y, 'Abstand oben').toBeLessThan(30);
     await sheet.locator('.checks input').first().check();

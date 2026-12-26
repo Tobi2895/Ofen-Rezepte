@@ -154,7 +154,7 @@ ${all.map(card).join('\n')}
 </ul>
 <p class="empty glass" hidden>Kein Rezept passt dazu. Such nach einer anderen Zutat oder wähle mehr Zeit.</p>
 </main>
-<dialog class="sheet"><button type="button" class="close" aria-label="Rezept schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="scroll"></div><button type="button" class="step prev" aria-label="Voriges Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="step next" aria-label="Nächstes Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><p class="now" role="status"></p></dialog>`,
+<dialog class="sheet"><article class="leaf"><button type="button" class="close" aria-label="Rezept schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="scroll"></div></article><button type="button" class="step prev" aria-label="Voriges Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="step next" aria-label="Nächstes Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><p class="now" role="status"></p></dialog>`,
 });
 
 const checklist = (r) => r.shop.map((g) => `${g.title ? `<h3>${esc(g.title)}</h3>` : ''}<ul class="checks">
