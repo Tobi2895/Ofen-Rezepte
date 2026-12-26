@@ -108,8 +108,19 @@ export function buy({ name, need = {}, pack, optional, have }) {
 const times = (need, f) => Object.fromEntries(Object.entries(need).map(([u, v]) => [u, v * f]));
 export const buyScaled = (item, factor) => buy({ ...item, need: times(item.need ?? {}, factor) });
 
-/** Mehrere Rezepte zu einer Liste: gleiche Sachen werden zusammengezählt */
-export function merge(chosen) {
+// Regale in der Reihenfolge, in der man meist durch den Laden geht. Tiefkühl zuletzt, damit nichts auftaut.
+const SHELVES = [
+  ['Tiefkühl', /^tk-|tiefkühl/i],
+  ['Konserven', /passierte|gehackte|stückige|kidneybohnen|kichererbsen|bohnen|^mais|kokosmilch|sauerkraut/i],
+  ['Soßen und Gewürze', /soße|sauce|sesam|essig|(?<!schupf)öl$|pulver|senf|mark$|pesto|nüsse|kerne/i],
+  ['Kühlregal', /frische (gnocchi|eier|gemüsemaul|käse-|tort|nudeln)|gnocchi|spätzle|maultaschen|tortellini|schupfnudeln|sahne|schmand|joghurt|butter|milch|feta|mozzarella|gouda|käse|parmesan|tofu|lachs|hähnchen|hack|^eier/i],
+  ['Nudeln und Reis', /fusilli|penne|makkaroni|linguine|spaghetti|nudeln|kritharaki|reis|linsen|couscous|bulgur/i],
+  ['Obst und Gemüse', /zwiebel|knoblauch|champignon|apfel|zitrone|limette|paprika|tomate|kartoffel|möhre|karotte|zucchini|aubergine|kürbis|lauch|spinat|brokkoli|ingwer|basilikum|petersilie/i],
+];
+const ORDER = ['Obst und Gemüse', 'Kühlregal', 'Nudeln und Reis', 'Konserven', 'Soßen und Gewürze', 'Sonstiges', 'Tiefkühl'];
+export const shelf = (name) => SHELVES.find(([, re]) => re.test(name))?.[0] ?? 'Sonstiges';
+
+function combine(chosen) {
   const all = new Map();
   for (const { items, factor, title } of chosen) {
     for (const item of items) {
@@ -130,6 +141,35 @@ export function merge(chosen) {
       }
     }
   }
-  return [...all.values()].map((i) => ({ key: i.key, text: buy(i), basic: !!i.basic, from: i.from }))
-    .sort((a, b) => a.basic - b.basic || a.text.localeCompare(b.text, 'de'));
+  return [...all.values()];
 }
+
+/** Mehrere Rezepte zu einer Liste: gleiche Sachen zusammengezählt, nach Regalen sortiert */
+export const merge = (chosen) => combine(chosen)
+  .map((i) => ({ key: i.key, text: buy(i), basic: !!i.basic, from: i.from, shelf: shelf(i.name) }))
+  .sort((a, b) => a.basic - b.basic || ORDER.indexOf(a.shelf) - ORDER.indexOf(b.shelf) || a.text.localeCompare(b.text, 'de'));
+
+// Kurze Nudeln kann man gegeneinander tauschen, sie brauchen gleich viel Wasser
+const SWAP = [['fusilli', 'penne', 'makkaroni']];
+const same = (a, b) => a === b || SWAP.some((group) => group.includes(a) && group.includes(b));
+
+/** Was von den gekauften Packungen übrig bleibt */
+export const leftovers = (chosen) => combine(chosen).flatMap(({ key, name, need, pack, basic, optional }) => {
+  if (basic || optional || !pack || !need[pack.unit] || !/^(g|ml|Dose|Packung|Becher|Beutel)$/.test(pack.unit)) return [];
+  const left = Math.max(1, Math.ceil(need[pack.unit] / pack.n - 0.01)) * pack.n - need[pack.unit];
+  if (left < pack.n * 0.05) return [];
+  return [{ key, name, left, unit: pack.unit, text: `${pretty(left, pack.unit)} ${pack.unit} ${name}` }];
+});
+
+/** Rezepte, die einen Rest brauchen können (gerechnet für 2 Portionen), die mit der besten Deckung zuerst */
+export const usesFor = (rest, recipes, without = []) => recipes.filter((r) => !without.includes(r.slug)).flatMap((r) => {
+  const item = r.items.find((i) => !i.basic && same(i.name.toLowerCase(), rest.key));
+  const need = item?.need?.[rest.unit];
+  if (!need) return [];
+  const amount = `${pretty(need, rest.unit)} ${rest.unit}`;
+  const enough = rest.left >= need * 0.98;
+  return [{
+    slug: r.slug, title: r.title, cover: Math.min(1, rest.left / need),
+    note: `${enough ? `Rest reicht, braucht ${amount}` : `braucht ${amount}, Rest deckt einen Teil`}${item.name.toLowerCase() === rest.key ? '' : `, statt ${item.name}`}`,
+  }];
+}).sort((a, b) => b.cover - a.cover);

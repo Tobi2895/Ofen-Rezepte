@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { buyScaled, merge, scale, shopItems } from '../logik.js';
+import { buyScaled, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
 const folder = new URL('../../rezepte/', import.meta.url);
@@ -155,7 +155,85 @@ test('Einkaufsliste zählt zusammen und rundet auf ganze Packungen auf', () => {
   const b = recipe(['Schmand, 200 g', 'Zwiebel, 1 Stück'], ['200 g Schmand (1 Becher)', '1 Zwiebel']);
   expect(buyScaled(a[1], 1.5)).toBe('Sahne, 2 × 200 g (gebraucht: 300 g)');
   expect(merge([{ items: a, factor: 1, title: 'A' }, { items: b, factor: 2, title: 'B' }]).map((i) => i.text))
-    .toEqual(['Sahne, 200 g', 'Schmand, 3 × 200 g (gebraucht: 500 g)', 'Zwiebel, 2 Stück']);
+    .toEqual(['Zwiebel, 2 Stück', 'Sahne, 200 g', 'Schmand, 3 × 200 g (gebraucht: 500 g)']); // nach Regalen
+});
+
+test('Regale und Reste stimmen', () => {
+  for (const [name, where] of [['TK-Erbsen', 'Tiefkühl'], ['Zwiebel', 'Obst und Gemüse'], ['Passierte Tomaten', 'Konserven'], ['Frische Gnocchi', 'Kühlregal'],
+    ['Basmatireis', 'Nudeln und Reis'], ['Schupfnudeln', 'Kühlregal'], ['Paprika', 'Obst und Gemüse'], ['Sojasoße', 'Soßen und Gewürze']]) expect(shelf(name), name).toBe(where);
+  const recipe = (slug, shop, ingredients) => ({ slug, title: slug, items: shopItems([{ title: '', items: shop }], ingredients) });
+  const a = recipe('a', ['Fusilli, 500 g', 'Schmand, 200 g', 'Zwiebel, 1 Stück'], ['250 g Fusilli', '100 g Schmand', '½ Zwiebel']);
+  const b = recipe('b', ['Penne, 500 g', 'Schmand, 200 g'], ['250 g Penne', '200 g Schmand']);
+  const rests = leftovers([{ items: a.items, factor: 1, title: 'a' }]);
+  expect(rests.map((r) => r.text)).toEqual(['250 g Fusilli', '100 g Schmand']);
+  expect(usesFor(rests[0], [a, b], ['a'])).toMatchObject([{ slug: 'b', cover: 1, note: 'Rest reicht, braucht 250 g, statt Penne' }]);
+  expect(usesFor(rests[1], [a, b], ['a'])).toMatchObject([{ slug: 'b', cover: 0.5, note: 'braucht 200 g, Rest deckt einen Teil' }]);
+  expect(leftovers([{ items: a.items, factor: 2, title: 'a' }]), 'ganze Packungen lassen nichts übrig').toEqual([]);
+});
+
+test('Wochenplan füllt die Einkaufsliste', async ({ page }) => {
+  await page.goto('woche.html');
+  await expect(page.locator('.day')).toHaveCount(7);
+  await page.getByRole('button', { name: 'Rezept für Montag wählen' }).click();
+  const picker = page.getByRole('dialog', { name: 'Rezept für Montag' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.options li')).toHaveCount(slugs.length);
+  await accessible(page);
+  await picker.getByRole('button', { name: /^Schupfnudeln/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.locator('.day').first()).toContainText('Schupfnudeln mit Sauerkraut');
+  // Der Schmand-Rest vom Montag bringt die Chili-Nudeln nach oben
+  await page.getByRole('button', { name: 'Rezept für Mittwoch wählen' }).click();
+  await expect(page.locator('.options li').first()).toContainText('Verwertet 100 g Schmand');
+  await page.locator('.options button').first().click();
+  await page.locator('.day').nth(2).locator('.portions label').last().click();
+  await expectFits(page);
+  await accessible(page);
+  await page.reload();
+  await expect(page.locator('.day').nth(2)).toContainText('Chili-Nudeln');
+  await expect(page.locator('.cart b')).toHaveText('2');
+  await page.getByRole('link', { name: 'Zur Einkaufsliste' }).click();
+  await expect(page.locator('.chosen li')).toHaveCount(2);
+  await expect(page.locator('.chosen')).toContainText('Wochenplan, Mittwoch');
+  await expect(page.locator('.buy')).toContainText('Schmand, 3 × 200 g (gebraucht: 500 g)');
+  await expect(page.locator('.buy h3').first()).toHaveText('Obst und Gemüse');
+  await expect(page.locator('.buy h3').last()).toHaveText('Tiefkühl');
+  await expectFits(page);
+  await page.getByRole('button', { name: 'Liste und Wochenplan leeren' }).click();
+  await expect(page.locator('.nothing')).toBeVisible();
+});
+
+test('Aus dem Rezept einplanen, ohne doppelt einzukaufen', async ({ page }) => {
+  await page.goto(url('gnocchi-ratatouille-feta'));
+  await page.locator('.collect').click();
+  await page.getByLabel('Im Wochenplan').selectOption('fr');
+  await expect(page.locator('.collect')).toHaveText('Über den Wochenplan auf der Liste');
+  await page.locator('.portions label').nth(1).click();
+  await page.goto('einkauf.html');
+  await expect(page.locator('.chosen li')).toHaveCount(1);
+  await expect(page.locator('.buy')).toContainText('Feta, 2 × 200 g (gebraucht: 300 g)');
+  await page.goto(url('kritharaki-griechisch-feta'));
+  await expect(page.locator('.plan-day')).toContainText('Freitag (ersetzt Gnocchi-Ratatouille mit Feta)');
+});
+
+test('Reste verwerten: Vorschlag öffnet das Rezept und kommt auf die Liste', async ({ page }) => {
+  await page.goto('');
+  await page.getByLabel('Was hast du da?').fill('schupfnudeln');
+  await page.locator('.card:visible a').click();
+  const sheet = page.locator('.sheet');
+  await expect(sheet.locator('.rest')).toContainText('100 g Schmand übrig');
+  await expectFits(page);
+  await sheet.locator('.rest a').first().click();
+  await expect(sheet).toHaveAttribute('aria-label', /Chili-Nudeln/);
+  await expect(sheet).toBeVisible();
+  await page.goto('einkauf.html');
+  await page.getByRole('button', { name: /^Schupfnudeln/ }).click();
+  await page.getByRole('button', { name: /^Chili-Nudeln.* zur Liste$/ }).click();
+  await expect(page.locator('.chosen li')).toHaveCount(2);
+  // Haken gilt nur für die Menge, die beim Abhaken dastand
+  await page.locator('.buy li', { hasText: 'Schmand' }).locator('input').check();
+  await page.locator('.chosen .portions label').last().click();
+  await expect(page.locator('.buy li', { hasText: 'Schmand' }).locator('input')).not.toBeChecked();
 });
 
 test('Portionen und Schnell-Variante ändern Zutaten, Schritte und Einkaufsliste', async ({ page }) => {
@@ -188,6 +266,7 @@ test('Gemeinsame Einkaufsliste aus mehreren Rezepten', async ({ page }) => {
   await expect(page.locator('.cart b')).toHaveText('1');
   await page.locator('.cart').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Einkaufsliste' })).toBeVisible();
+  await page.getByText('Rezept hinzufügen').click();
   await page.getByRole('button', { name: 'Gnocchi-Ratatouille mit Feta' }).click();
   const feta = page.locator('.buy li', { hasText: 'Feta, 3 × 200 g' }); // 4 + 2 Portionen
   await expect(feta).toContainText('Griechische Kritharaki mit Feta, Gnocchi-Ratatouille mit Feta'.split(', ')[0]);

@@ -35,20 +35,32 @@ addEventListener('pageswap', (e) => {
   e.viewTransition.finished.finally(() => card.classList.remove('morph'));
 });
 
-// Gemeinsame Einkaufsliste: { rezept: Portionen }
+// Einkaufsliste und Wochenplan liegen auf diesem Gerät. liste.js und woche.js benutzen denselben Speicher.
+const DAYS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
 const store = {
-  get() { try { return JSON.parse(localStorage.getItem('auswahl')) ?? {}; } catch { return {}; } },
-  set(v) { try { localStorage.setItem('auswahl', JSON.stringify(v)); } catch {} badge(); },
+  read(key, empty) { try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; } },
+  write(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} badge(); },
+  list: () => store.read('auswahl', {}), // { rezept: Portionen }
+  setList: (v) => store.write('auswahl', v),
+  plan: () => store.read('wochenplan', {}), // { mo: { slug, title, p } }
+  setPlan: (v) => store.write('wochenplan', v),
+  // Alles, wofür eingekauft wird. Geplante Rezepte zählen nicht doppelt, wenn sie auch einzeln auf der Liste stehen.
+  entries() {
+    const plan = store.plan();
+    const planned = Object.keys(DAYS).filter((d) => plan[d]).map((day) => ({ day, slug: plan[day].slug, p: plan[day].p }));
+    return [...planned, ...Object.entries(store.list()).filter(([slug]) => !planned.some((e) => e.slug === slug)).map(([slug, p]) => ({ slug, p }))];
+  },
 };
+window.planung = { store, DAYS };
 const badge = () => {
-  const n = Object.keys(store.get()).length;
+  const n = store.entries().length;
   const b = document.querySelector('.cart b');
   b.hidden = !n;
   b.textContent = n;
   b.parentElement.setAttribute('aria-label', n ? `Einkaufsliste, ${n} ${n === 1 ? 'Rezept' : 'Rezepte'}` : 'Einkaufsliste');
 };
 badge();
-for (const e of ['auswahl', 'storage', 'pageshow']) addEventListener(e, badge);
+for (const e of ['storage', 'pageshow']) addEventListener(e, badge);
 
 // Suche nach Resten, Zeitfilter und Zufallsrezept auf der Startseite
 const finder = document.querySelector('.finder');
@@ -101,7 +113,8 @@ if (finder) {
 const setupChoices = (main) => {
   if (!main) return;
   const { slug } = main.dataset;
-  const [variant, portions, collect] = ['.variant', '.portions', '.collect'].map((q) => main.querySelector(q));
+  const [variant, portions, collect, day] = ['.variant', '.portions', '.collect', '.plan-day'].map((q) => main.querySelector(q));
+  const title = main.querySelector('h1').textContent;
   const marks = [...main.querySelectorAll('.m')].map((m) => [m, m.innerHTML]);
   variant?.addEventListener('change', () => { main.dataset.mode = variant.v.value; });
   const show = () => {
@@ -111,25 +124,44 @@ const setupChoices = (main) => {
       else m.textContent = m.dataset[p];
     }
     for (const b of main.querySelectorAll('.bigger')) b.hidden = p === '2';
-    const on = slug in store.get();
-    if (collect) {
-      collect.setAttribute('aria-pressed', on);
-      collect.textContent = on ? 'Auf der gemeinsamen Einkaufsliste' : 'Zur gemeinsamen Einkaufsliste';
-    }
+    for (const b of main.querySelectorAll('.rest [data-p]')) b.hidden = b.dataset.p !== p;
+    const rest = main.querySelector('.rest');
+    if (rest) rest.hidden = !rest.querySelector('[data-p]:not([hidden])');
+    if (!collect) return;
+    const plan = store.plan();
+    const planned = Object.keys(DAYS).find((d) => plan[d]?.slug === slug);
+    const on = slug in store.list() || !!planned;
+    collect.setAttribute('aria-pressed', on);
+    collect.disabled = !!planned;
+    collect.textContent = planned ? 'Über den Wochenplan auf der Liste' : on ? 'Auf der gemeinsamen Einkaufsliste' : 'Zur gemeinsamen Einkaufsliste';
+    day.replaceChildren(new Option(planned ? 'Nicht mehr einplanen' : 'Tag auswählen', ''), ...Object.entries(DAYS).map(([d, name]) => new Option(
+      plan[d] && plan[d].slug !== slug ? `${name} (ersetzt ${plan[d].title})` : name, d)));
+    day.value = planned ?? '';
   };
   portions.addEventListener('change', () => {
-    const list = store.get();
-    if (slug in list) store.set({ ...list, [slug]: Number(portions.p.value) });
+    const p = Number(portions.p.value);
+    const list = store.list();
+    if (slug in list) store.setList({ ...list, [slug]: p });
+    const plan = store.plan();
+    for (const d in plan) if (plan[d].slug === slug) plan[d].p = p;
+    store.setPlan(plan);
     show();
   });
   collect?.addEventListener('click', () => {
-    const list = store.get();
+    const list = store.list();
     if (slug in list) delete list[slug];
     else list[slug] = Number(portions.p.value);
-    store.set(list);
+    store.setList(list);
     show();
   });
-  portions.p.value = store.get()[slug] ?? 2;
+  day?.addEventListener('change', () => {
+    const plan = store.plan();
+    for (const d in plan) if (plan[d].slug === slug) delete plan[d];
+    if (day.value) plan[day.value] = { slug, title, p: Number(portions.p.value) };
+    store.setPlan(plan);
+    show();
+  });
+  portions.p.value = store.entries().find((e) => e.slug === slug)?.p ?? 2;
   show();
 };
 
@@ -278,8 +310,8 @@ if (sheet) {
   const away = () => (innerWidth + leaf.offsetWidth) * 0.56; // ab hier ist die Karte ganz draußen
   const pushed = (x) => `translateX(${x}px) rotate(${(x / away()) * 9}deg)`;
   const below = (x) => `scale(${0.9 + 0.1 * Math.min(1, Math.abs(x) / away())})`;
-  const neighbour = (dir) => {
-    const page = side(dir) && ready.get(side(dir).href);
+  const neighbour = (dir, link = side(dir)) => {
+    const page = link && ready.get(link.href);
     if (!page) return;
     const el = leaf.cloneNode(true);
     el.classList.add('still');
@@ -291,15 +323,14 @@ if (sheet) {
   };
   const glide = (el, from, to, ms, easing) => el?.animate([{ transform: from }, { transform: to }], { duration: calm() ? 0 : ms, easing, fill: 'both' })
     .finished.catch(() => {});
-  const turn = async (dir, x = 0, el) => {
+  const turn = async (dir, x = 0, el, link = side(dir)) => {
     const from = current;
-    const link = side(dir);
     if (!link) return;
     sliding = true;
     try {
       const page = await load(link.href);
       if (current !== from) return;
-      el ??= neighbour(dir);
+      el ??= neighbour(dir, link);
       const end = -dir * away();
       // Mit dem Finger geht es im Schwung weiter, per Pfeil nimmt die Karte erst Fahrt auf
       const easing = x ? 'cubic-bezier(0.15, 0.6, 0.35, 1)' : 'cubic-bezier(0.5, 0, 0.25, 1)';
@@ -334,8 +365,15 @@ if (sheet) {
   };
   prev.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
+  sheet.addEventListener('click', (e) => {
+    const target = e.target.closest('.rest a');
+    const link = target && links.find((a) => a.href === target.href);
+    if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!sliding) turn(1, 0, undefined, link);
+  });
   sheet.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('select, input')) return;
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   });

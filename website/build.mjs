@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { dish } from './form.mjs';
-import { amounts, buyScaled, scale, shopItems } from './logik.js';
+import { buyScaled, leftovers, scale, shelf, shopItems, usesFor } from './logik.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '..', 'rezepte');
@@ -127,7 +127,8 @@ const page = ({ title, root, body, cls, left, extra = '' }) => `<!doctype html>
 </head>
 <body class="${cls}">
 <nav class="bar glass">${left}
-<a class="cart" href="${root}einkauf.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.500 11a2 2 0 0 1-2 1.700h-9a2 2 0 0 1-2-1.700zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/></svg><span>Einkaufsliste</span><b hidden></b></a>
+<a class="tool" href="${root}woche.html" aria-label="Wochenplan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10.500h14M8.500 3.500V7M15.500 3.500V7"/></svg><span>Wochenplan</span></a>
+<a class="tool cart" href="${root}einkauf.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.500 11a2 2 0 0 1-2 1.700h-9a2 2 0 0 1-2-1.700zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/></svg><span>Einkaufsliste</span><b hidden></b></a>
 <button type="button" class="mode" role="switch" aria-checked="true"><span>Dunkelmodus</span><i aria-hidden="true"></i></button>
 </nav>
 ${body}
@@ -184,6 +185,16 @@ const choices = (r) => `<div class="choices">${r.fastSteps.length ? `<form class
 <form class="portions"><fieldset><legend>Portionen</legend>
 ${[2, 3, 4].map((n) => `<label><input type="radio" name="p" value="${n}"${n === 2 ? ' checked' : ''}><span>${n}</span></label>`).join('\n')}</fieldset></form></div>`;
 
+// „Reste verwerten“: was bei 2, 3 und 4 Portionen übrig bleibt und welches Rezept es braucht
+const restBlock = (r) => {
+  const blocks = [2, 3, 4].map((p) => {
+    const rests = leftovers([{ items: r.items, factor: p / 2, title: r.title }]).map((l) => [l, usesFor(l, recipes, [r.slug]).slice(0, 3)]).filter(([, u]) => u.length);
+    return rests.length ? `<div data-p="${p}"${p === 2 ? '' : ' hidden'}>${rests.map(([l, uses]) => `<h3>${esc(l.text)} übrig</h3>
+<ul>${uses.map((u) => `<li><a href="${encodeURIComponent(u.slug)}.html">${esc(u.title)}</a><small>${esc(u.note)}</small></li>`).join('')}</ul>`).join('\n')}</div>` : '';
+  });
+  return blocks.some(Boolean) ? `<section class="glass rest"${blocks[0] ? '' : ' hidden'}><h2>Reste verwerten</h2>\n${blocks.join('\n')}</section>\n` : '';
+};
+
 const checklist = (r) => r.shop.map((g) => `${g.title ? `<h3>${esc(g.title)}</h3>` : ''}<ul class="checks">
 ${g.items.map((i) => {
     const item = r.items.find((x) => x.text === i && !x.basic);
@@ -214,6 +225,7 @@ ${r.shop.length ? `<section class="glass shop"><h2>Einkaufsliste</h2>
 ${r.shopName ? `<p class="where">${esc(r.shopName[0].toUpperCase() + r.shopName.slice(1))}</p>` : ''}
 ${checklist(r)}
 <button type="button" class="collect" aria-pressed="false">Zur gemeinsamen Einkaufsliste</button>
+<label class="plan">Im Wochenplan <select class="plan-day"></select></label>
 <div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="reset">Haken entfernen</button></div>
 <p class="said" role="status"></p>
 </section>` : ''}
@@ -227,10 +239,12 @@ ${r.notes.length ? `<section class="glass notes"><h2>Tipps und Varianten</h2>
 <p class="bigger" hidden>Mengen in den Tipps gelten für 2 Portionen.</p>
 ${r.notes.join('\n')}
 </section>` : ''}
-</div>
+${restBlock(r)}</div>
 </div>
 </main>`,
 });
+
+const data = (all) => `<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, time: r.timeText, fast: r.fast, items: r.items.map(({ text, ...i }) => i) }))).replace(/</g, '\\u003c')}</script>`;
 
 const shopping = (all) => page({
   title: 'Einkaufsliste – Ofen-Rezepte', root: '', cls: 'recipe list',
@@ -242,21 +256,36 @@ const shopping = (all) => page({
 <div class="col"><section class="glass"><h2>Diese Rezepte</h2>
 <p class="nothing">Noch nichts ausgewählt. Tippe unten auf ein Rezept.</p>
 <ul class="chosen"></ul>
-<div class="add-more"><h3>Rezept hinzufügen</h3><ul class="more"></ul></div></section></div>
+<details class="add-more" open><summary>Rezept hinzufügen</summary><ul class="more"></ul></details></section>
+<section class="glass rest" hidden><h2>Reste verwerten</h2><div class="rests"></div></section></div>
 <div class="col"><section class="glass result" hidden><h2>Einkaufen</h2>
-<ul class="checks buy"></ul>
+<div class="buy"></div>
 <h3>Falls nicht zu Hause</h3><ul class="checks basics"></ul>
-<div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="empty-all">Liste leeren</button></div>
+<div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="untick">Haken entfernen</button><button type="button" class="empty-all">Liste leeren</button></div>
 <p class="said" role="status"></p></section></div>
 </div>
 </main>
-<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, items: r.items.map(({ text, ...i }) => i) }))).replace(/</g, '\\u003c')}</script>`,
+${data(all)}`,
+});
+
+const week = (all) => page({
+  title: 'Wochenplan – Ofen-Rezepte', root: '', cls: 'recipe list',
+  left: '<a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Alle Rezepte</a>',
+  extra: `\n<script type="module" src="${versioned('woche.js')}"></script>`,
+  body: `<main>
+<h1>Wochenplan</h1>
+<ul class="days"></ul>
+<div class="actions"><a class="go" href="einkauf.html">Zur Einkaufsliste</a><button type="button" class="clear">Woche leeren</button></div>
+</main>
+<dialog class="picker glass" aria-labelledby="wahl"><header><h2 id="wahl"></h2><button type="button" class="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><ul class="options"></ul></dialog>
+${data(all)}`,
 });
 
 const recipes = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => {
   const r = parse(f.slice(0, -3), readFileSync(join(src, f), 'utf8'));
   for (const [k, name] of [['ingredients', 'Zutaten'], ['steps', 'Schritte'], ['shop', 'Einkaufsliste']])
     if (!r[k].length) console.log(`::warning file=rezepte/${f}::${name} nicht erkannt`);
+  for (const i of r.items) if (!i.basic && shelf(i.name) === 'Sonstiges') console.log(`::warning file=rezepte/${f}::Kein Regal für „${i.name}“ (logik.js)`);
   if (r.fast && !r.fastSteps.length) console.log(`::warning file=rezepte/${f}::Schnell-Variante hat keine eigenen Schritte`);
   if (!r.time) console.log(`::warning file=rezepte/${f}::Gesamtzeit nicht erkannt`);
   return r;
@@ -267,7 +296,8 @@ mkdirSync(join(out, 'rezept'), { recursive: true });
 writeFileSync(join(out, 'index.html'), index(recipes));
 for (const r of recipes) writeFileSync(join(out, 'rezept', `${r.slug}.html`), recipe(r));
 writeFileSync(join(out, 'einkauf.html'), shopping(recipes));
-writeFileSync(join(out, 'liste.js'), readFileSync(join(here, 'liste.js'), 'utf8').replace('./logik.js', `./${versioned('logik.js')}`));
+writeFileSync(join(out, 'woche.html'), week(recipes));
+for (const f of ['liste.js', 'woche.js']) writeFileSync(join(out, f), readFileSync(join(here, f), 'utf8').replace('./logik.js', `./${versioned('logik.js')}`));
 for (const f of ['style.css', 'app.js', 'logik.js']) copyFileSync(join(here, f), join(out, f));
 copyFileSync(join(here, 'node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), join(out, 'gabarito.woff2'));
 console.log(`${recipes.length} Rezepte gebaut`);
