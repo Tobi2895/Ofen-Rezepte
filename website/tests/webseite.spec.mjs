@@ -1,0 +1,99 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+// Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
+const folder = new URL('../../rezepte/', import.meta.url);
+const slugs = readdirSync(folder).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3));
+const url = (slug) => `rezept/${encodeURIComponent(slug)}.html`;
+
+// Jeder Fehler im Browser und jede fehlende Datei lässt den Test scheitern
+test.beforeEach(({ page }) => {
+  page.problems = [];
+  page.on('pageerror', (e) => page.problems.push(e.message));
+  page.on('response', (r) => r.status() >= 400 && page.problems.push(`${r.status()} ${r.url()}`));
+});
+test.afterEach(({ page }) => expect(page.problems, 'Fehler im Browser').toEqual([]));
+
+const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const accessible = async (page) => {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`), 'Barrierefreiheit').toEqual([]);
+};
+
+test('README listet jedes Rezept', () => {
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  expect(slugs.filter((s) => !readme.includes(`rezepte/${s}.md`)), 'fehlen in der README').toEqual([]);
+});
+
+test.describe('Startseite', () => {
+  test.beforeEach(({ page }) => page.goto(''));
+
+  test('zeigt alle Rezepte, passt auf den Bildschirm und ist barrierefrei', async ({ page }) => {
+    await expect(page.locator('.card')).toHaveCount(slugs.length);
+    for (const s of slugs) await expect(page.locator(`.card a[href="${url(s)}"]`)).toHaveCount(1);
+    expect(await fits(page), 'Seite ist breiter als der Bildschirm').toBe(true);
+    await accessible(page);
+  });
+
+  test('Suche findet Zutaten und meldet, wenn nichts passt', async ({ page }) => {
+    const search = page.getByLabel('Was hast du da?');
+    const shown = page.locator('.card:visible');
+    await search.fill('FETA');
+    await expect(page.locator(`.card a[href="${url('gnocchi-ratatouille-feta')}"]`)).toBeVisible();
+    await expect(page.locator(`.card a[href="${url('pilzrahm-spaetzle-champignons')}"]`)).toBeHidden();
+    await search.fill('gibtesnicht');
+    await expect(shown).toHaveCount(0);
+    await expect(page.getByText('Kein Rezept passt dazu')).toBeVisible();
+    await search.fill('');
+    await expect(shown).toHaveCount(slugs.length);
+  });
+
+  test('Zeitfilter zeigt nur schnelle Rezepte', async ({ page }) => {
+    await page.getByText('Bis 30 Min.').click();
+    const times = await page.locator('.card:visible').evaluateAll((c) => c.map((e) => Number(e.dataset.time)));
+    expect(times.length).toBeGreaterThan(0);
+    expect(Math.max(...times)).toBeLessThanOrEqual(30);
+  });
+
+  test('Klick öffnet das Rezept und führt zurück', async ({ page }) => {
+    await page.locator('.card a').first().click();
+    await expect(page.getByRole('heading', { name: 'Zutaten' })).toBeVisible();
+    await page.getByRole('link', { name: 'Alle Rezepte' }).click();
+    await expect(page.locator('.card')).toHaveCount(slugs.length);
+  });
+});
+
+for (const slug of slugs) {
+  test(`Rezept ${slug} ist vollständig`, async ({ page }) => {
+    await page.goto(url(slug));
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeEmpty();
+    expect(await page.locator('.ingredients li').count(), 'Zutaten').toBeGreaterThan(0);
+    expect(await page.locator('.steps li').count(), 'Schritte').toBeGreaterThan(0);
+    expect(await page.locator('.checks li').count(), 'Einkaufsliste').toBeGreaterThan(0);
+    await expect(page.locator('.times'), 'Gesamtzeit').toContainText(/\d+ Min\./);
+    expect(await fits(page), 'Seite ist breiter als der Bildschirm').toBe(true);
+    await accessible(page);
+  });
+}
+
+test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(url(slugs[0]));
+  const boxes = page.locator('.checks input');
+  const total = await boxes.count();
+  const first = await page.locator('.checks span').first().textContent();
+  await boxes.first().check();
+  await page.reload();
+  await expect(boxes.first()).toBeChecked();
+
+  await page.getByRole('button', { name: 'Offene Sachen kopieren' }).click();
+  await expect(page.locator('.said')).toHaveText(`${total - 1} Sachen kopiert`);
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+  expect(copied).toHaveLength(total - 1);
+  expect(copied).not.toContain(first);
+
+  await page.getByRole('button', { name: 'Haken entfernen' }).click();
+  await page.reload();
+  await expect(boxes.first()).not.toBeChecked();
+});

@@ -23,4 +23,8 @@ Die Zeiten sind Gesamtzeiten inkl. Vorheizen und Vorbereitung.
 
 Bei jeder Änderung auf `main` baut GitHub Actions aus allen Dateien in `rezepte/` automatisch die Webseite neu (`.github/workflows/webseite.yml`). Ein neues Rezept muss dafür nur als MD-Datei im Ordner `rezepte/` liegen.
 
+Vorher laufen automatische Tests für PC und Handy: Sind alle Rezepte vollständig und in der Übersicht oben verlinkt? Funktionieren Suche, Zeitfilter und Einkaufsliste? Schlägt ein Test fehl, wird nichts veröffentlicht und die bisherige Seite bleibt online.
+
+Lokal testen: `cd website && npm ci && npx playwright install chromium && npm run build && npm test`
+
 Lokal ansehen: `cd website && npm ci && npm run build`, dann `website/dist/index.html` öffnen.
