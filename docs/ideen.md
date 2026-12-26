@@ -6,9 +6,9 @@ Noch nicht umgesetzt. Erledigtes bitte hier streichen und in [webseite.md](webse
 
 **Wunsch:** Nach dem Kochen direkt im Rezept notieren, was besser werden soll („5 Min. länger“, „mehr Senf“). Später arbeitet Claude die Kommentare in die Rezepte ein.
 
-**Stand:** Der Weg über das eigene NAS ist geplant, aber noch nicht begonnen (26.12.2026).
+**Stand:** zurückgestellt (26.12.2026). Die Seite bleibt bis auf Weiteres auf GitHub Pages.
 
-**Geplanter Weg: Webseite auf dem eigenen NAS**
+**Bevorzugter Weg für später: Webseite auf dem eigenen NAS**
 
 - GitHub bleibt zum Entwickeln und Testen und baut zusätzlich ein Docker-Image (ghcr.io).
 - Auf dem NAS läuft ein Container mit Webseite, kleiner Schnittstelle und SQLite-Datenbank. Darin liegen Kommentare, Einkaufsliste und Wochenplan.
