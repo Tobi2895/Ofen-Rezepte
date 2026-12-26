@@ -23,6 +23,8 @@ Die Zeiten sind Gesamtzeiten inkl. Vorheizen und Vorbereitung.
 
 Bei jeder Änderung auf `main` baut GitHub Actions aus allen Dateien in `rezepte/` automatisch die Webseite neu (`.github/workflows/webseite.yml`). Ein neues Rezept muss dafür nur als MD-Datei im Ordner `rezepte/` liegen.
 
+Aufbau einer Rezeptdatei: Titel, kursive Zeile mit Gesamtzeit, **Zutaten**, **Schritte**, Tipps und „## Einkaufsliste“. Mengen immer für 2 Portionen, die Seite rechnet sie um. Gibt es eine Schnell-Variante, steht sie vor der Einkaufsliste als eigener Abschnitt „## Schnell-Variante (Wasserkocher)“ mit **Andere Zutaten** (nur was sich ändert) und **Schritte**.
+
 Vorher laufen automatische Tests für PC, Android und iPhone (Safari): Sind alle Rezepte vollständig und in der Übersicht oben verlinkt? Funktionieren Suche, Zeitfilter und Einkaufsliste? Schlägt ein Test fehl, wird nichts veröffentlicht und die bisherige Seite bleibt online.
 
 Lokal testen: `cd website && npm ci && npx playwright install chromium webkit && npm run build && npm test`

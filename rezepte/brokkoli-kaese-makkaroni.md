@@ -23,7 +23,19 @@ _Mac & Cheese aus der Form · vegetarisch · 30–35 Min. im Ofen · Gesamtzeit 
 
 Tipp: Brokkoli-Röschen beim Umrühren nach Minute 15 etwas kleiner drücken.
 
-**Schnell-Variante (Wasserkocher):** Nur 500 ml Wasser, kochend aus dem Wasserkocher (keine kalte Glasform). Sahne mit Senf und Gewürzen 2 Min. in der Mikrowelle warm machen (nicht kochen lassen). Nach 12 Min. umrühren und die Hälfte vom Käse unterrühren, Rest drüber, noch 10–12 Min. backen. Insgesamt ca. 22–25 Min. (Zeiten geschätzt, beim ersten Mal beobachten.)
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 500 ml Wasser, kochend aus dem Wasserkocher + 1 TL Gemüsebrühe-Pulver
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Sahne mit Senf und Gewürzen 2 Min. in der Mikrowelle warm machen (nicht kochen lassen).
+3. Warme Sahne, Brühpulver und kochendes Wasser in der Form verrühren (nicht in eine kalte Glasform gießen). Makkaroni und Brokkoli dazu, Nudeln unter die Flüssigkeit drücken.
+4. 12 Min. offen backen, dann umrühren und die Hälfte vom Käse unterrühren.
+5. Restlichen Käse darüberstreuen, weitere 10–12 Min. backen. Insgesamt ca. 22–25 Min.
+
+Hinweis: Zeiten geschätzt, beim ersten Mal beobachten.
 
 ## Einkaufsliste (normaler Supermarkt)
 - Makkaroni, 500 g (Rest für ein zweites Mal)

@@ -1,0 +1,135 @@
+// Rechnet Mengen um und fasst Einkaufslisten zusammen.
+// Läuft beim Bauen der Seite (build.mjs) und im Browser (app.js, liste.js).
+
+const FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+const NUM = '(?:\\d+(?:,\\d+)?|[½¼¾⅓⅔])';
+const PLURAL = {
+  Dose: 'Dosen', Packung: 'Packungen', Becher: 'Becher', Beutel: 'Beutel', Kugel: 'Kugeln', Schale: 'Schalen', Bund: 'Bund', Prise: 'Prisen',
+  Zwiebel: 'Zwiebeln', Apfel: 'Äpfel', Knoblauchzehe: 'Knoblauchzehen', Zitrone: 'Zitronen', Knolle: 'Knollen', Tüte: 'Tüten', Paprika: 'Paprika',
+};
+const SINGULAR = Object.fromEntries(Object.entries(PLURAL).map(([one, many]) => [many, one]));
+const WHOLE = /^(Prise|Knoblauchzehe)/; // davon gibt es keine halben
+
+export const value = (s) => FRACTIONS[s] ?? Number(s.replace(',', '.'));
+
+/** Zahl so schreiben, wie man sie abmisst: 375, 1½, 2¼ */
+export function pretty(n, unit = '') {
+  if (/^(g|ml)$/.test(unit) && n >= 20) return String(Math.round(n / 5) * 5);
+  if (WHOLE.test(unit)) return String(Math.ceil(n - 0.01));
+  const q = Math.max(0.25, Math.round(n * 4) / 4);
+  const whole = Math.floor(q);
+  return `${whole || ''}${{ 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }[q - whole]}`;
+}
+
+// Zahl (auch Bereich) mit dem Wort dahinter; Maße wie „1–2 cm“ bleiben außen vor
+const AMOUNT = new RegExp(`(?<![\\d°,.])(${NUM})(?:(\\s?[–-]\\s?)(${NUM}))?(\\s(?:kleine\\s|große\\s)?)(?!cm|Min)([A-Za-zÄÖÜäöüß]+)`, 'g');
+
+/** Rechnet alle Mengen in einer Zutat um */
+export function scale(text, factor) {
+  if (factor === 1) return text;
+  return text.replace(AMOUNT, (_, a, dash, b, gap, word) => {
+    const one = SINGULAR[word] ?? word;
+    const top = value(b ?? a) * factor;
+    const amount = b ? `${pretty(value(a) * factor, one)}${dash}${pretty(top, one)}` : pretty(top, one);
+    const shown = WHOLE.test(one) ? Math.ceil(top - 0.01) : top;
+    return amount + gap + (PLURAL[one] ? (shown > 1 ? PLURAL[one] : one) : word);
+  });
+}
+
+/** „250 g Champignons (1 Schale)“ → { g: 250, Schale: 1 } */
+export function amounts(text) {
+  const found = {};
+  for (const [, a, , b, , word] of text.matchAll(AMOUNT)) {
+    let v = value(b ?? a);
+    let unit = SINGULAR[word] ?? word;
+    if (unit === 'kg' || unit === 'l') { v *= 1000; unit = unit === 'kg' ? 'g' : 'ml'; }
+    if (/^(Zwiebel|Apfel|Zitrone|Paprika)$/.test(unit)) unit = 'Stück';
+    found[unit] ??= v;
+  }
+  return found;
+}
+
+// Gleiche Sachen, die in den Rezepten verschieden heißen
+const SAME = [
+  [/^(schlag)?sahne/i, 'Sahne'], [/eierspätzle/i, 'Frische Eierspätzle'], [/paprikastreifen/i, 'TK-Paprikastreifen'],
+  [/tk-(grillgemüse|gemüse mediterran)/i, 'TK-Grillgemüse'], [/tk-blattspinat/i, 'TK-Blattspinat'], [/gemüsebrühe/i, 'Gemüsebrühe-Pulver'],
+  [/soja(sauce|soße)/i, 'Sojasoße'],
+];
+const canon = (name) => SAME.find(([re]) => re.test(name))?.[1] ?? name[0].toUpperCase() + name.slice(1);
+
+/** Macht aus Einkaufsliste und Zutaten eines Rezepts rechenbare Posten */
+export function shopItems(shop, ingredients) {
+  const items = [];
+  for (const { title, items: lines } of shop) {
+    for (const raw of lines) {
+      const text = raw.replace(/[*_`]/g, '');
+      const basic = /falls nicht/i.test(title) || /falls nicht zu hause/i.test(text);
+      const clean = text.replace(/\([^)]*\)/g, '').replace(/^Optional:\s*/i, '').trim();
+      const parts = clean.split(/,\s+/).map((p) => p.trim()).filter(Boolean);
+      if (basic) {
+        const names = /falls nicht/i.test(title) ? parts.filter((p) => !/^(getrocknet|gemahlen)$/i.test(p)) : [parts[0]];
+        for (const n of names) items.push({ text: raw, name: canon(n), basic: true });
+        continue;
+      }
+      const words = `${parts[0]} ${canon(parts[0])}`.toLowerCase().split(/[\s\-/]+/).filter((w) => w.length > 3 && !/^(frisch|natur|geriebe|portioniert)/.test(w));
+      let best = '', score = 0;
+      for (const i of ingredients) {
+        const low = i.toLowerCase();
+        const hits = words.filter((w) => low.includes(w) || low.includes(w.replace(/(en|n|e)$/, ''))).length;
+        if (hits > score) [best, score] = [i, hits];
+      }
+      const pack = /davon/.test(clean) ? undefined : Object.entries(amounts(parts.slice(1).join(', ')))[0];
+      const need = amounts(best);
+      items.push({
+        text: raw, name: canon(parts[0]), need, pack: pack && { n: pack[1], unit: pack[0] },
+        optional: /optional/i.test(text) || undefined, have: /vorhanden/i.test(title + text) || undefined,
+      });
+    }
+  }
+  return items;
+}
+
+/** Ein Posten der Einkaufsliste als Text, für die gebrauchte Menge */
+export function buy({ name, need = {}, pack, optional, have }) {
+  const extra = [optional && 'optional', have && 'vielleicht noch da'].filter(Boolean);
+  let text = name;
+  if (pack && need[pack.unit]) {
+    const count = Math.max(1, Math.ceil(need[pack.unit] / pack.n - 0.01));
+    if (/^(g|ml)$/.test(pack.unit)) {
+      const size = pack.n >= 1000 && pack.unit === 'g' ? `${pretty(pack.n / 1000)} kg` : `${pack.n} ${pack.unit}`;
+      text += `, ${count > 1 ? `${count} × ` : ''}${size}`;
+      if (count * pack.n > need[pack.unit] * 1.02) extra.unshift(`gebraucht: ${pretty(need[pack.unit], pack.unit)} ${pack.unit}`);
+    } else text += `, ${count} ${count > 1 ? PLURAL[pack.unit] ?? pack.unit : pack.unit}`;
+  } else if (need.g || need.ml) text += need.g ? `, ${pretty(need.g, 'g')} g` : `, ${pretty(need.ml, 'ml')} ml`;
+  else if (pack) text += `, ${pack.n} ${pack.unit}`;
+  return text + (extra.length ? ` (${extra.join(', ')})` : '');
+}
+
+const times = (need, f) => Object.fromEntries(Object.entries(need).map(([u, v]) => [u, v * f]));
+export const buyScaled = (item, factor) => buy({ ...item, need: times(item.need ?? {}, factor) });
+
+/** Mehrere Rezepte zu einer Liste: gleiche Sachen werden zusammengezählt */
+export function merge(chosen) {
+  const all = new Map();
+  for (const { items, factor, title } of chosen) {
+    for (const item of items) {
+      const key = item.name.toLowerCase();
+      const need = times(item.need ?? {}, factor);
+      const old = all.get(key);
+      if (!old) { all.set(key, { ...item, key, need, from: [title] }); continue; }
+      if (!old.from.includes(title)) old.from.push(title);
+      old.basic = old.basic && item.basic;
+      old.optional = old.optional && item.optional;
+      old.have = old.have && item.have;
+      // Nur Einheiten zusammenzählen, die in beiden vorkommen
+      if (!Object.keys(old.need).length) old.need = need;
+      else if (Object.keys(need).length) old.need = Object.fromEntries(Object.keys(old.need).filter((u) => u in need).map((u) => [u, old.need[u] + need[u]]));
+      if (old.pack?.n !== item.pack?.n || old.pack?.unit !== item.pack?.unit) {
+        const usable = [old.pack, item.pack].filter((p) => p && /^(g|ml)$/.test(p.unit)).sort((a, b) => a.n - b.n)[0];
+        old.pack = usable ?? old.pack ?? item.pack;
+      }
+    }
+  }
+  return [...all.values()].map((i) => ({ key: i.key, text: buy(i), basic: !!i.basic, from: i.from }))
+    .sort((a, b) => a.basic - b.basic || a.text.localeCompare(b.text, 'de'));
+}

@@ -25,7 +25,19 @@ _vegetarisch · ca. 30 Min. im Ofen · Gesamtzeit ca. 40 Min., Schnell-Variante 
 
 Tipp: Flüssigkeit: 900 ml minus 100 ml fürs TK-Gemüse = 800 ml (400 g Tomaten + 400 ml Wasser).
 
-**Schnell-Variante (Wasserkocher):** 350 ml Wasser kochend aus dem Wasserkocher (keine kalte Glasform). Nach 12 Min. gründlich umrühren, Feta drüber, noch 10–12 Min. Insgesamt ca. 22–25 Min. Kritharaki garen schnell, deshalb lohnt sich das hier gut. (Geschätzt.)
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 350 ml Wasser, kochend aus dem Wasserkocher + 1 TL Gemüsebrühe-Pulver
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Tomaten, Öl, Brühpulver und Gewürze in der Form verrühren, kochendes Wasser dazu (nicht in eine kalte Glasform gießen).
+3. Kritharaki und Grillgemüse dazu, umrühren, Nudeln unter die Flüssigkeit drücken.
+4. 12 Min. offen backen, dann gründlich umrühren (Kritharaki setzen sich gern ab).
+5. Feta darüberbröseln, weitere 10–12 Min. backen. Insgesamt ca. 22–25 Min.
+
+Hinweis: Kritharaki garen schnell, deshalb lohnt sich das hier gut. (Geschätzt.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Kritharaki, 500 g (Rest für ein zweites Mal)

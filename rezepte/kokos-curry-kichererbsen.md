@@ -25,8 +25,21 @@ _vegan · 40–45 Min. im Ofen · Gesamtzeit ca. 55 Min., Schnell-Variante ca. 5
 Tipp: Reis noch fest, aber schon trocken? 50–100 ml heißes Wasser unterrühren, 5 Min. weiterbacken.
 Hinweis: Flüssigkeitsmenge für Reis in der offenen Form ist geschätzt (ca. 4 : 1) – beim ersten Mal beobachten.
 
-**Schnell-Variante (Wasserkocher):** Die 200 ml Wasser kochend aus dem Wasserkocher (keine kalte Glasform). Kokosmilch dabei mit dem Brühpulver und den Gewürzen 2–3 Min. in der Mikrowelle warm machen. Ab 30 Min. prüfen, insgesamt ca. 35–40 Min. Reis braucht einfach seine Zeit. (Geschätzt.)
 Bei 200 °C trocknet der Rand schneller: beim Umrühren prüfen, ob noch genug Flüssigkeit da ist.
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 200 ml Wasser, kochend aus dem Wasserkocher + 1 TL Gemüsebrühe-Pulver
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Kokosmilch mit Brühpulver und Gewürzen 2–3 Min. in der Mikrowelle warm machen.
+3. Warme Kokosmilch und kochendes Wasser in der Form verrühren (nicht in eine kalte Glasform gießen). Reis, Kichererbsen, Zwiebel und Spinat dazu, umrühren, Reis unter die Flüssigkeit drücken.
+4. 15 Min. offen backen, umrühren (Spinat verteilen).
+5. Weiterbacken und ab Minute 30 prüfen, dabei nochmal umrühren. Insgesamt ca. 35–40 Min., bis der Reis weich ist. Mit Zitrone abschmecken.
+
+Hinweis: Reis braucht einfach seine Zeit. (Geschätzt.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Basmatireis, 1 Packung (reicht für mehrere Male)

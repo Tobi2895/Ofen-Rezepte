@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { buyScaled, merge, scale, shopItems } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
 const folder = new URL('../../rezepte/', import.meta.url);
@@ -135,6 +136,103 @@ test('Schnelles Blättern mit Animation überspringt kein Rezept', async ({ brow
   await page.close();
 });
 
+test('Mengen werden richtig umgerechnet', () => {
+  for (const [from, factor, to] of [
+    ['250 g Penne (½ Packung)', 1.5, '375 g Penne (¾ Packung)'],
+    ['1 Dose Kidneybohnen (400 g), abgespült', 2, '2 Dosen Kidneybohnen (800 g), abgespült'],
+    ['1 Zwiebel, fein gewürfelt', 1.5, '1½ Zwiebeln, fein gewürfelt'],
+    ['2–3 EL Sesam', 2, '4–6 EL Sesam'],
+    ['1,5 EL Sojasauce', 2, '3 EL Sojasauce'],
+    ['Pfeffer, 1 Prise Muskat', 1.5, 'Pfeffer, 2 Prisen Muskat'],
+    ['300 ml Wasser + 1 TL Pulver', 1.5, '450 ml Wasser + 1½ TL Pulver'],
+    ['Pfeffer', 2, 'Pfeffer'],
+  ]) expect(scale(from, factor)).toBe(to);
+});
+
+test('Einkaufsliste zählt zusammen und rundet auf ganze Packungen auf', () => {
+  const recipe = (shop, ingredients) => shopItems([{ title: '', items: shop }], ingredients);
+  const a = recipe(['Schmand, 200 g', 'Schlagsahne, 200 g'], ['100 g Schmand (½ Becher)', '200 g Sahne (1 Becher)']);
+  const b = recipe(['Schmand, 200 g', 'Zwiebel, 1 Stück'], ['200 g Schmand (1 Becher)', '1 Zwiebel']);
+  expect(buyScaled(a[1], 1.5)).toBe('Sahne, 2 × 200 g (gebraucht: 300 g)');
+  expect(merge([{ items: a, factor: 1, title: 'A' }, { items: b, factor: 2, title: 'B' }]).map((i) => i.text))
+    .toEqual(['Sahne, 200 g', 'Schmand, 3 × 200 g (gebraucht: 500 g)', 'Zwiebel, 2 Stück']);
+});
+
+test('Portionen und Schnell-Variante ändern Zutaten, Schritte und Einkaufsliste', async ({ page }) => {
+  await page.goto(url('kritharaki-griechisch-feta'));
+  const water = page.locator('.ingredients li:visible', { hasText: 'Wasser' });
+  await expect(water).toHaveText('400 ml Wasser + 1 TL Gemüsebrühe-Pulver');
+  await page.locator('.portions label').last().click();
+  await expect(water).toHaveText('800 ml Wasser + 2 TL Gemüsebrühe-Pulver');
+  await expect(page.locator('.shop')).toContainText('Feta, 2 × 200 g');
+  await expect(page.locator('.ingredients .bigger')).toBeVisible();
+  await page.locator('.variant label').last().click();
+  await expect(water).toContainText('700 ml Wasser, kochend');
+  await expect(page.locator('.steps li:visible').nth(3)).toContainText('12 Min.');
+  await page.locator('.portions label').first().click();
+  await page.locator('.variant label').first().click();
+  await expect(water).toHaveText('400 ml Wasser + 1 TL Gemüsebrühe-Pulver');
+  await expectFits(page);
+});
+
+test('Gemeinsame Einkaufsliste aus mehreren Rezepten', async ({ page }) => {
+  await page.goto('');
+  await page.getByLabel('Was hast du da?').fill('kritharaki');
+  await page.locator('.card:visible a').click();
+  const sheet = page.getByRole('dialog');
+  await sheet.locator('.portions label').last().click();
+  await sheet.locator('.collect').click();
+  await expect(sheet.locator('.collect')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.locator('.close').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('.cart b')).toHaveText('1');
+  await page.locator('.cart').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Einkaufsliste' })).toBeVisible();
+  await page.getByRole('button', { name: 'Gnocchi-Ratatouille mit Feta' }).click();
+  const feta = page.locator('.buy li', { hasText: 'Feta, 3 × 200 g' }); // 4 + 2 Portionen
+  await expect(feta).toContainText('Griechische Kritharaki mit Feta, Gnocchi-Ratatouille mit Feta'.split(', ')[0]);
+  await expect(feta).toContainText('Gnocchi-Ratatouille');
+  await expect(page.locator('.basics')).toContainText('Olivenöl');
+  await feta.locator('input').check();
+  await expectFits(page);
+  await accessible(page);
+  await page.reload();
+  await expect(feta.locator('input')).toBeChecked();
+  await page.getByRole('button', { name: 'Gnocchi-Ratatouille mit Feta entfernen' }).click();
+  await expect(page.locator('.buy')).toContainText('Feta, 2 × 200 g');
+  await page.getByRole('button', { name: 'Liste leeren' }).click();
+  await expect(page.locator('.nothing')).toBeVisible();
+  await expect(page.locator('.cart b')).toBeHidden();
+});
+
+test('Reste-Suche sortiert nach Treffern', async ({ page }) => {
+  await page.goto('');
+  const search = page.getByLabel('Was hast du da?');
+  await search.fill('Feta, Tomaten, Kritharaki');
+  await expect(page.locator('.card:visible h2').first()).toHaveText('Griechische Kritharaki mit Feta');
+  await expect(page.locator('.card:visible .hits').first()).toHaveText('3 von 3: Feta, Tomaten, Kritharaki');
+  await expect(page.locator('.count')).toContainText('die meisten Treffer zuerst');
+  await search.fill('Tomaten'); // Tomatenmark zählt nicht
+  await expect(page.locator(`.card a[href$="${url('pilzrahm-spaetzle-champignons')}"]`)).toBeHidden();
+});
+
+test('Überrasch mich hält sich an Suche und Zeit', async ({ page }) => {
+  await page.goto('');
+  await page.getByText('Bis 30 Min.').click();
+  const names = await page.locator('.card:visible h2').allTextContents();
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Überrasch mich' }).click();
+    const sheet = page.locator('.sheet');
+    await expect(sheet).toBeVisible();
+    seen.push(await sheet.locator('h1').textContent());
+    await sheet.locator('.close').click();
+    await expect(sheet).toBeHidden();
+  }
+  for (const n of seen) expect(names).toContain(n);
+  expect(seen[0], 'nicht zweimal dasselbe').not.toBe(seen[1]);
+});
+
 test('README listet jedes Rezept', () => {
   const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
   expect(slugs.filter((s) => !readme.includes(`rezepte/${s}.md`)), 'fehlen in der README').toEqual([]);
@@ -221,7 +319,11 @@ for (const slug of slugs) {
     expect(await page.locator('.ingredients li').count(), 'Zutaten').toBeGreaterThan(0);
     expect(await page.locator('.steps li').count(), 'Schritte').toBeGreaterThan(0);
     expect(await page.locator('.checks li').count(), 'Einkaufsliste').toBeGreaterThan(0);
-    await expect(page.locator('.times'), 'Gesamtzeit').toContainText(/\d+ Min\./);
+    await expect(page.locator('.choices'), 'Gesamtzeit').toContainText(/\d+ Min\./);
+    if (/Schnell-Variante ca/.test(readFileSync(new URL(`${slug}.md`, folder), 'utf8'))) {
+      await page.locator('.variant label').last().click();
+      expect(await page.locator('.steps .v-fast li:visible').count(), 'Schritte der Schnell-Variante').toBeGreaterThan(0);
+    }
     await expectFits(page);
     await accessible(page);
   });

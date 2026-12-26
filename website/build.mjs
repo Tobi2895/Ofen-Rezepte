@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { dish } from './form.mjs';
+import { amounts, buyScaled, scale, shopItems } from './logik.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '..', 'rezepte');
@@ -16,16 +17,21 @@ const inline = (s) => marked.parseInline(s);
 const plain = (s) => s.replace(/[*_`]/g, '').trim();
 
 function parse(slug, md) {
-  const r = { slug, title: '', intro: [], tags: [], ingredients: [], steps: [], shop: [], notes: [] };
+  const r = { slug, title: '', intro: [], tags: [], ingredients: [], steps: [], fastIngredients: [], fastSteps: [], fastNotes: [], shop: [], notes: [] };
+  let fast = false; // im Abschnitt „Schnell-Variante“?
   let section = 'intro';
   let shopTitle = '';
   const enter = (name) => {
-    if (/einkauf/i.test(name)) {
+    if (/^schnell/i.test(name)) {
+      fast = true;
+      section = 'fastNotes';
+    } else if (/einkauf/i.test(name)) {
+      fast = false;
       section = 'shop';
       shopTitle = '';
       r.shopName = name.replace(/einkaufsliste/i, '').replace(/[()]/g, '').trim();
-    } else if (/zutaten/i.test(name)) section = 'ingredients';
-    else if (/schritte|zubereitung/i.test(name)) section = 'steps';
+    } else if (/zutaten/i.test(name)) section = fast ? 'fastIngredients' : 'ingredients';
+    else if (/schritte|zubereitung/i.test(name)) section = fast ? 'fastSteps' : 'steps';
     else if (/^rezept$/i.test(name)) section = 'intro';
     else {
       section = 'notes';
@@ -47,7 +53,7 @@ function parse(slug, md) {
       else if (section === 'intro' && /^_[^]*_$/.test(text)) readMeta(r, text.slice(1, -1));
       else if (section === 'intro') r.intro.push(inline(text));
       else if (section === 'shop' && text.endsWith(':')) shopTitle = plain(text.slice(0, -1));
-      else for (const line of text.split('\n')) r.notes.push(`<p>${note(line)}</p>`);
+      else for (const line of text.split('\n')) (fast ? r.fastNotes : r.notes).push(`<p>${note(line)}</p>`);
       continue;
     }
     if (t.type === 'list' && section !== 'notes' && section !== 'intro') {
@@ -59,6 +65,14 @@ function parse(slug, md) {
     r.notes.push(marked.parser([t])); // Unbekanntes nie verschlucken
   }
   r.title ||= slug;
+  // Andere Zutaten der Schnell-Variante ersetzen die mit demselben Namen (z. B. Wasser)
+  for (const text of r.fastIngredients) {
+    const name = text.replace(/^[\d½¼¾,–-]+\s*(g|ml|EL|TL)?\s*/, '').match(/[A-ZÄÖÜ][a-zäöüß]+/)?.[0];
+    const i = r.ingredients.findIndex((x) => typeof x === 'string' && new RegExp(`\\b${name}\\b`).test(x));
+    if (i < 0) console.log(`::warning file=rezepte/${slug}.md::Schnell-Variante: „${text}“ passt zu keiner Zutat`);
+    else (r.swap ??= {})[i] = text;
+  }
+  r.items = shopItems(r.shop, r.ingredients);
   return r;
 }
 
@@ -97,7 +111,7 @@ addEventListener('pagereveal', (e) => {
 // Neuer Inhalt, neue Adresse: So mischt der Browser nie eine neue Seite mit altem Design aus dem Zwischenspeicher
 const versioned = (f) => `${f}?v=${createHash('sha256').update(readFileSync(join(here, f))).digest('hex').slice(0, 10)}`;
 
-const page = ({ title, root, body, cls, left }) => `<!doctype html>
+const page = ({ title, root, body, cls, left, extra = '' }) => `<!doctype html>
 <html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
@@ -109,10 +123,11 @@ const page = ({ title, root, body, cls, left }) => `<!doctype html>
 <link rel="expect" href="#ende" blocking="render">
 <script>${early}</script>
 <link rel="stylesheet" href="${root}${versioned('style.css')}">
-<script src="${root}${versioned('app.js')}" defer></script>
+<script src="${root}${versioned('app.js')}" defer></script>${extra}
 </head>
 <body class="${cls}">
 <nav class="bar glass">${left}
+<a class="cart" href="${root}einkauf.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1.500 11a2 2 0 0 1-2 1.700h-9a2 2 0 0 1-2-1.700zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500"/></svg><span>Einkaufsliste</span><b hidden></b></a>
 <button type="button" class="mode" role="switch" aria-checked="true"><span>Dunkelmodus</span><i aria-hidden="true"></i></button>
 </nav>
 ${body}
@@ -129,7 +144,7 @@ const times = (r) => {
 const card = (r) => `<li class="card" data-time="${r.fast ?? r.time ?? 999}" data-search="${esc(plain([r.title, ...r.tags, ...r.ingredients].join(' ')).toLowerCase())}">
 <a href="rezept/${encodeURIComponent(r.slug)}.html">
 ${dish(r)}
-<div class="label glass"><h2>${esc(r.title)}</h2>${times(r)}</div>
+<div class="label glass"><h2>${esc(r.title)}</h2>${times(r)}<p class="hits" hidden></p></div>
 </a></li>`;
 
 const index = (all) => page({
@@ -139,7 +154,7 @@ const index = (all) => page({
 <div class="show">${dish([...all].sort((a, b) => b.ingredients.length - a.ingredients.length)[0], 'gross')}</div>
 <form class="finder glass" role="search">
 <label for="q">Was hast du da?</label>
-<input id="q" type="search" placeholder="z. B. Feta, Spinat, Gnocchi" autocomplete="off">
+<input id="q" type="search" placeholder="z. B. Feta, Spinat, Zwiebeln" autocomplete="off">
 <fieldset><legend>Wie viel Zeit?</legend>
 <label><input type="radio" name="t" value="999" checked><span>Egal</span></label>
 <label><input type="radio" name="t" value="30"><span>Bis 30 Min.</span></label>
@@ -148,7 +163,7 @@ const index = (all) => page({
 </form>
 </header>
 <main>
-<p class="count" role="status">${all.length} Rezepte, die schnellsten zuerst</p>
+<div class="row"><p class="count" role="status">${all.length} Rezepte, die schnellsten zuerst</p><button type="button" class="lucky">Überrasch mich</button></div>
 <ul class="grid">
 ${all.map(card).join('\n')}
 </ul>
@@ -157,8 +172,24 @@ ${all.map(card).join('\n')}
 <dialog class="sheet"><article class="leaf"><button type="button" class="close" aria-label="Rezept schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="scroll"></div></article><button type="button" class="step prev" aria-label="Voriges Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="step next" aria-label="Nächstes Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><p class="now" role="status"></p></dialog>`,
 });
 
+// Mengen zum Umrechnen: Text für 2, 3 und 4 Portionen steht fertig in der Seite
+const measured = (text) => (scale(text, 2) === text ? inline(text)
+  : `<span class="m" data-3="${esc(plain(scale(text, 1.5)))}" data-4="${esc(plain(scale(text, 2)))}">${inline(text)}</span>`);
+const stepList = (steps, cls) => `<ol${cls ? ` class="${cls}"` : ''}>
+${steps.map((s) => `<li><div>${inline(s)}</div></li>`).join('\n')}
+</ol>`;
+const choices = (r) => `<div class="choices">${r.fastSteps.length ? `<form class="variant"><fieldset><legend>Variante</legend>
+<label><input type="radio" name="v" value="norm" checked><span><span><strong>${r.timeText}</strong> Min.</span></span></label>
+<label><input type="radio" name="v" value="fast"><span><span>schnell in <strong>${r.fast}</strong> Min.</span></span></label></fieldset></form>` : times(r)}
+<form class="portions"><fieldset><legend>Portionen</legend>
+${[2, 3, 4].map((n) => `<label><input type="radio" name="p" value="${n}"${n === 2 ? ' checked' : ''}><span>${n}</span></label>`).join('\n')}</fieldset></form></div>`;
+
 const checklist = (r) => r.shop.map((g) => `${g.title ? `<h3>${esc(g.title)}</h3>` : ''}<ul class="checks">
-${g.items.map((i) => `<li><label><input type="checkbox"><span>${inline(i)}</span></label></li>`).join('\n')}
+${g.items.map((i) => {
+    const item = r.items.find((x) => x.text === i && !x.basic);
+    const [t3, t4] = item ? [1.5, 2].map((f) => esc(buyScaled(item, f))) : [];
+    return `<li><label><input type="checkbox"><span${item ? ` class="m" data-3="${t3}" data-4="${t4}"` : ''}>${inline(i)}</span></label></li>`;
+  }).join('\n')}
 </ul>`).join('\n');
 
 const recipe = (r) => page({
@@ -169,27 +200,31 @@ ${dish(r, 'rezept')}
 <div class="title">
 <h1>${esc(r.title)}</h1>
 ${r.intro.map((i) => `<p class="intro">${i}</p>`).join('')}
-${times(r)}
+${choices(r)}
 ${r.tags.length ? `<p class="tags">${r.tags.map(esc).join(', ')}</p>` : ''}
 </div>
 </header>
 <div class="cols">
 <div class="col">
 <section class="glass ingredients"><h2>Zutaten</h2><ul>
-${r.ingredients.map((i) => `<li>${inline(i)}</li>`).join('\n')}
-</ul></section>
+${r.ingredients.map((i, n) => (r.swap?.[n]
+    ? `<li class="v-norm">${measured(i)}</li>\n<li class="v-fast">${measured(r.swap[n])}</li>` : `<li>${measured(i)}</li>`)).join('\n')}
+</ul><p class="bigger" hidden>Nimm eine größere oder zweite Form und rechne mit 5–10 Min. mehr Backzeit (geschätzt).</p></section>
 ${r.shop.length ? `<section class="glass shop"><h2>Einkaufsliste</h2>
 ${r.shopName ? `<p class="where">${esc(r.shopName[0].toUpperCase() + r.shopName.slice(1))}</p>` : ''}
 ${checklist(r)}
+<button type="button" class="collect" aria-pressed="false">Zur gemeinsamen Einkaufsliste</button>
 <div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="reset">Haken entfernen</button></div>
 <p class="said" role="status"></p>
 </section>` : ''}
 </div>
 <div class="col">
-<section class="glass steps"><h2>So geht’s</h2><ol>
-${r.steps.map((s) => `<li><div>${inline(s)}</div></li>`).join('\n')}
-</ol></section>
+<section class="glass steps"><h2>So geht’s</h2>
+${stepList(r.steps, r.fastSteps.length ? 'v-norm' : '')}
+${r.fastSteps.length ? `${stepList(r.fastSteps, 'v-fast')}
+<div class="v-fast hint">${r.fastNotes.join('')}</div>` : ''}</section>
 ${r.notes.length ? `<section class="glass notes"><h2>Tipps und Varianten</h2>
+<p class="bigger" hidden>Mengen in den Tipps gelten für 2 Portionen.</p>
 ${r.notes.join('\n')}
 </section>` : ''}
 </div>
@@ -197,10 +232,32 @@ ${r.notes.join('\n')}
 </main>`,
 });
 
+const shopping = (all) => page({
+  title: 'Einkaufsliste – Ofen-Rezepte', root: '', cls: 'recipe list',
+  left: '<a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Alle Rezepte</a>',
+  extra: `\n<script type="module" src="${versioned('liste.js')}"></script>`,
+  body: `<main>
+<h1>Einkaufsliste</h1>
+<div class="cols">
+<div class="col"><section class="glass"><h2>Diese Rezepte</h2>
+<p class="nothing">Noch nichts ausgewählt. Tippe unten auf ein Rezept.</p>
+<ul class="chosen"></ul>
+<div class="add-more"><h3>Rezept hinzufügen</h3><ul class="more"></ul></div></section></div>
+<div class="col"><section class="glass result" hidden><h2>Einkaufen</h2>
+<ul class="checks buy"></ul>
+<h3>Falls nicht zu Hause</h3><ul class="checks basics"></ul>
+<div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="empty-all">Liste leeren</button></div>
+<p class="said" role="status"></p></section></div>
+</div>
+</main>
+<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, items: r.items.map(({ text, ...i }) => i) }))).replace(/</g, '\\u003c')}</script>`,
+});
+
 const recipes = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => {
   const r = parse(f.slice(0, -3), readFileSync(join(src, f), 'utf8'));
   for (const [k, name] of [['ingredients', 'Zutaten'], ['steps', 'Schritte'], ['shop', 'Einkaufsliste']])
     if (!r[k].length) console.log(`::warning file=rezepte/${f}::${name} nicht erkannt`);
+  if (r.fast && !r.fastSteps.length) console.log(`::warning file=rezepte/${f}::Schnell-Variante hat keine eigenen Schritte`);
   if (!r.time) console.log(`::warning file=rezepte/${f}::Gesamtzeit nicht erkannt`);
   return r;
 }).sort((a, b) => (a.fast ?? a.time ?? 999) - (b.fast ?? b.time ?? 999) || a.title.localeCompare(b.title, 'de'));
@@ -209,6 +266,8 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, 'rezept'), { recursive: true });
 writeFileSync(join(out, 'index.html'), index(recipes));
 for (const r of recipes) writeFileSync(join(out, 'rezept', `${r.slug}.html`), recipe(r));
-for (const f of ['style.css', 'app.js']) copyFileSync(join(here, f), join(out, f));
+writeFileSync(join(out, 'einkauf.html'), shopping(recipes));
+writeFileSync(join(out, 'liste.js'), readFileSync(join(here, 'liste.js'), 'utf8').replace('./logik.js', `./${versioned('logik.js')}`));
+for (const f of ['style.css', 'app.js', 'logik.js']) copyFileSync(join(here, f), join(out, f));
 copyFileSync(join(here, 'node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), join(out, 'gabarito.woff2'));
 console.log(`${recipes.length} Rezepte gebaut`);

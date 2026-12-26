@@ -35,30 +35,103 @@ addEventListener('pageswap', (e) => {
   e.viewTransition.finished.finally(() => card.classList.remove('morph'));
 });
 
-// Suche und Zeitfilter auf der Startseite
+// Gemeinsame Einkaufsliste: { rezept: Portionen }
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('auswahl')) ?? {}; } catch { return {}; } },
+  set(v) { try { localStorage.setItem('auswahl', JSON.stringify(v)); } catch {} badge(); },
+};
+const badge = () => {
+  const n = Object.keys(store.get()).length;
+  const b = document.querySelector('.cart b');
+  b.hidden = !n;
+  b.textContent = n;
+  b.parentElement.setAttribute('aria-label', n ? `Einkaufsliste, ${n} ${n === 1 ? 'Rezept' : 'Rezepte'}` : 'Einkaufsliste');
+};
+badge();
+for (const e of ['auswahl', 'storage', 'pageshow']) addEventListener(e, badge);
+
+// Suche nach Resten, Zeitfilter und Zufallsrezept auf der Startseite
 const finder = document.querySelector('.finder');
 if (finder) {
-  const cards = [...document.querySelectorAll('.card')];
+  const grid = document.querySelector('.grid');
+  const cards = [...document.querySelectorAll('.card')]; // schon nach Zeit sortiert
   const count = document.querySelector('.count');
   const empty = document.querySelector('.empty');
+  const lucky = document.querySelector('.lucky');
+  // Einzahl und Mehrzahl gleich behandeln: Zwiebeln findet Zwiebel
+  const stem = (w) => (w.length > 4 ? w.replace(/(en|n|e)$/, '') : w);
+  // Wörter, die sonst das Falsche finden würden: Tomatenmark, Paprikapulver, Kichererbsen, Frühlingszwiebeln
+  const strict = [[/^tomaten?$/, /tomate(?!nmark)/], [/^paprikas?$/, /paprika(?! edels|pulver)/], [/^erbsen?$/, /(?<!kicher)erbse/], [/^zwiebeln?$/, /(?<!frühlings)zwiebel/]];
+  const has = (text, term) => term.split(/\s+/).every((w) => strict.find(([re]) => re.test(w))?.[1].test(text) ?? text.includes(stem(w)));
   const filter = () => {
-    const words = finder.q.value.toLowerCase().split(/[\s,]+/).filter(Boolean);
+    const raw = finder.q.value.toLowerCase();
+    const terms = [...new Set((raw.includes(',') ? raw.split(',') : raw.split(/\s+/)).map((t) => t.trim()).filter(Boolean))];
     const max = Number(finder.t.value);
-    let shown = 0;
+    const found = [];
     for (const c of cards) {
-      const ok = (max === 999 || Number(c.dataset.time) <= max) && words.every((w) => c.dataset.search.includes(w));
-      c.hidden = !ok;
-      shown += ok;
+      const hits = terms.filter((t) => has(c.dataset.search, t));
+      c.hidden = !((max === 999 || Number(c.dataset.time) <= max) && (!terms.length || hits.length));
+      const label = c.querySelector('.hits');
+      label.hidden = c.hidden || terms.length < 2;
+      label.textContent = `${hits.length} von ${terms.length}: ${hits.map((t) => t[0].toUpperCase() + t.slice(1)).join(', ')}`;
+      if (!c.hidden) found.push([hits.length, c]);
     }
-    count.textContent = `${shown} ${shown === 1 ? 'Rezept' : 'Rezepte'}, die schnellsten zuerst`;
-    count.hidden = !shown;
-    empty.hidden = shown > 0;
+    found.sort((a, b) => b[0] - a[0]); // bei Gleichstand bleibt die Reihenfolge nach Zeit
+    grid.append(...found.map(([, c]) => c), ...cards.filter((c) => c.hidden));
+    const n = found.length;
+    count.textContent = `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}, ${terms.length > 1 ? 'die meisten Treffer' : 'die schnellsten'} zuerst`;
+    count.hidden = lucky.hidden = !n;
+    empty.hidden = n > 0;
   };
   finder.addEventListener('input', filter);
   finder.addEventListener('submit', (e) => { e.preventDefault(); finder.q.blur(); });
   filter(); // Browser stellt Eingaben beim Zurückgehen wieder her
   addEventListener('pageshow', filter);
+
+  let last;
+  lucky.addEventListener('click', () => {
+    const open = cards.filter((c) => !c.hidden);
+    const pick = open.length > 1 ? open.filter((c) => c !== last) : open; // nicht zweimal dasselbe
+    last = pick[Math.floor(Math.random() * pick.length)];
+    last.querySelector('a').click();
+  });
 }
+
+// Schnell-Variante, Portionen und gemeinsame Einkaufsliste im Rezept
+const setupChoices = (main) => {
+  if (!main) return;
+  const { slug } = main.dataset;
+  const [variant, portions, collect] = ['.variant', '.portions', '.collect'].map((q) => main.querySelector(q));
+  const marks = [...main.querySelectorAll('.m')].map((m) => [m, m.innerHTML]);
+  variant?.addEventListener('change', () => { main.dataset.mode = variant.v.value; });
+  const show = () => {
+    const p = portions.p.value;
+    for (const [m, original] of marks) {
+      if (p === '2') m.innerHTML = original;
+      else m.textContent = m.dataset[p];
+    }
+    for (const b of main.querySelectorAll('.bigger')) b.hidden = p === '2';
+    const on = slug in store.get();
+    if (collect) {
+      collect.setAttribute('aria-pressed', on);
+      collect.textContent = on ? 'Auf der gemeinsamen Einkaufsliste' : 'Zur gemeinsamen Einkaufsliste';
+    }
+  };
+  portions.addEventListener('change', () => {
+    const list = store.get();
+    if (slug in list) store.set({ ...list, [slug]: Number(portions.p.value) });
+    show();
+  });
+  collect?.addEventListener('click', () => {
+    const list = store.get();
+    if (slug in list) delete list[slug];
+    else list[slug] = Number(portions.p.value);
+    store.set(list);
+    show();
+  });
+  portions.p.value = store.get()[slug] ?? 2;
+  show();
+};
 
 // Einkaufsliste: Haken bleiben auf diesem Gerät gespeichert
 const setupShop = (main) => {
@@ -66,7 +139,8 @@ const setupShop = (main) => {
   if (!shop) return;
   const key = `einkauf:${main.dataset.slug}`;
   const boxes = [...shop.querySelectorAll('input')];
-  const name = (b) => b.nextElementSibling.textContent;
+  const names = new Map(boxes.map((b) => [b, b.nextElementSibling.textContent])); // fester Name, auch wenn Mengen umgerechnet werden
+  const name = (b) => names.get(b);
   const said = shop.querySelector('.said');
   const save = () => {
     try { localStorage.setItem(key, JSON.stringify(boxes.filter((b) => b.checked).map(name))); } catch {}
@@ -82,7 +156,7 @@ const setupShop = (main) => {
     said.textContent = 'Haken entfernt';
   });
   shop.querySelector('.copy').addEventListener('click', async () => {
-    const open = boxes.filter((b) => !b.checked).map(name);
+    const open = boxes.filter((b) => !b.checked).map((b) => b.nextElementSibling.textContent);
     if (!open.length) { said.textContent = 'Alles abgehakt, nichts zu kopieren'; return; }
     try {
       await navigator.clipboard.writeText(open.join('\n'));
@@ -92,7 +166,10 @@ const setupShop = (main) => {
     }
   });
 };
+
+
 setupShop(document.querySelector('main[data-slug]'));
+setupChoices(document.querySelector('main[data-slug]'));
 
 // Rezept legt sich als Blatt über die Liste. Die Adresse ändert sich mit, damit Zurück und Teilen funktionieren.
 const sheet = document.querySelector('.sheet');
@@ -136,13 +213,14 @@ if (sheet) {
   let sliding = false;
   const fill = (el, page) => {
     const main = document.importNode(page.querySelector('main'), true);
-    setupShop(main);
+    setupShop(main); // vor den Portionen, damit die Haken am Originaltext hängen
+    setupChoices(main);
     const scroll = el.querySelector('.scroll');
     scroll.replaceChildren(main);
     scroll.scrollTop = 0;
   };
   // Nachbar in der Liste, so wie sie gerade gefiltert ist
-  const shown = () => links.filter((a) => !a.closest('.card').hidden);
+  const shown = () => [...document.querySelectorAll('.card:not([hidden]) a')];
   const side = (dir) => {
     const list = shown();
     const i = list.indexOf(current);

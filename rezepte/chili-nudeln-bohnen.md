@@ -27,7 +27,19 @@ _vegetarisch · 30–35 Min. im Ofen · Gesamtzeit ca. 45 Min., Schnell-Variante
 
 Tipp: Bohnen und Mais sind schon gegart, die zählen nicht zur Flüssigkeit. Schärfe beim Umrühren nach Minute 15 nachjustieren.
 
-**Schnell-Variante (Wasserkocher):** 250 ml Wasser kochend aus dem Wasserkocher (keine kalte Glasform). Nach 12 Min. umrühren, ab 22 Min. probieren, insgesamt ca. 25–30 Min. Spart nur ca. 5–10 Min., weil Tomaten und TK-Paprika kalt reinkommen. (Geschätzt.)
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 250 ml Wasser, kochend aus dem Wasserkocher + 1 TL Gemüsebrühe-Pulver
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Passierte Tomaten, Brühpulver und Gewürze in der Form verrühren, kochendes Wasser dazu (nicht in eine kalte Glasform gießen).
+3. Fusilli, Paprika, Bohnen, Mais und Zwiebel dazu, Nudeln unter die Flüssigkeit drücken.
+4. 12 Min. offen backen, dann umrühren.
+5. Weiterbacken und ab Minute 22 probieren, insgesamt ca. 25–30 Min. Beim Servieren je einen großen Klecks Schmand darauf.
+
+Hinweis: Spart nur ca. 5–10 Min., weil Tomaten und TK-Paprika kalt reinkommen. (Geschätzt.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Fusilli, 500 g (Rest für ein zweites Mal)

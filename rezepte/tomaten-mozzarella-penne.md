@@ -25,7 +25,19 @@ _mit Italienischem Gemüse · vegetarisch · 30–35 Min. im Ofen · Gesamtzeit 
 
 Tipp: Flüssigkeit: 900 ml pro 250 g Nudeln minus 100 ml fürs TK-Gemüse = 800 ml (500 g Tomaten + 300 ml Wasser).
 
-**Schnell-Variante (Wasserkocher):** 250 ml Wasser kochend aus dem Wasserkocher (keine kalte Glasform). Nach 12 Min. umrühren, nach 20 Min. Mozzarella drauf, noch 5 Min. Insgesamt ca. 25 Min. Spart nur ca. 5–10 Min., weil Tomaten und TK-Gemüse kalt reinkommen. (Geschätzt.)
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 250 ml Wasser, kochend aus dem Wasserkocher
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Passierte Tomaten, Öl, Brühpulver und Gewürze in der Form verrühren, kochendes Wasser dazu (nicht in eine kalte Glasform gießen).
+3. Penne und TK-Gemüse dazu, umrühren, Nudeln unter die Flüssigkeit drücken.
+4. 12 Min. offen backen, dann gut umrühren.
+5. Weitere 8 Min. backen, Mozzarella darauf verteilen, noch 5 Min. backen. Insgesamt ca. 25 Min.
+
+Hinweis: Spart nur ca. 5–10 Min., weil Tomaten und TK-Gemüse kalt reinkommen. (Geschätzt.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Penne, 500 g (Rest für ein zweites Mal)

@@ -25,11 +25,24 @@ _Gesamtzeit: ca. 40–45 Min. · Schnell-Variante ca. 30 Min. (inkl. Vorheizen)_
 5. Weitere **15–20 Min.** backen, bis die Flüssigkeit fast aufgesogen ist und die Ränder leicht knusprig sind.
 6. 5 Min. stehen lassen (die Sauce zieht nach), dann umrühren, abschmecken (Pfeffer, evtl. noch 1 EL Hoisin). Mit Frühlingszwiebel-Grün und Sesam bestreuen.
 
-**Schnell-Variante (Wasserkocher):** Nur 650 ml Wasser, kochend aus dem Wasserkocher in die Form (keine kalte Glasform). Nach 10 Min. umrühren, ab 15 Min. probieren, insgesamt ca. 18–22 Min. (Zeiten geschätzt, beim ersten Mal beobachten.)
-
 Tipp: Kein extra Salz, Hoisin und Soja sind salzig genug.
 Alternative Nudeln: Dickere getrocknete chinesische Weizennudeln (z. B. Lo Mein, Packungs-Kochzeit ca. 8–10 Min.) gehen mit gleicher Menge Wasser und gleichen Zeiten; nach 25 Min. prüfen. Keine dünnen Mie-Nudeln (3–5 Min. Kochzeit), die werden im Ofen matschig.
 Variante: 300 g TK-Brokkoli oder TK-Edamame gefroren dazugeben und dafür 100 ml weniger Wasser nehmen (700 ml).
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 650 ml Wasser, kochend aus dem Wasserkocher
+
+**Schritte**
+1. Ofen auf **200 °C Umluft** vorheizen.
+2. Hoisin, Soja, Sesamöl, Öl, Ahornsirup, Knoblauch und das Weiße der Frühlingszwiebeln in der Auflaufform verrühren. Kochendes Wasser dazu (nicht in eine kalte Glasform gießen) und umrühren.
+3. Spaghetti hineingeben, gut verteilen und komplett unter die Flüssigkeit drücken.
+4. **10 Min.** backen, dann kräftig umrühren und die Nudeln voneinander lösen.
+5. Weiterbacken und ab Minute 15 probieren, insgesamt ca. **18–22 Min.**
+6. 5 Min. stehen lassen, umrühren und abschmecken. Mit Frühlingszwiebel-Grün und Sesam bestreuen.
+
+Hinweis: Zeiten geschätzt, beim ersten Mal beobachten.
 
 ## Einkaufsliste Rewe
 - [ ] Linguine, 500 g (z. B. REWE Beste Wahl Linguine N°6 oder REWE Bio Linguine; die Hälfte wird gebraucht)
