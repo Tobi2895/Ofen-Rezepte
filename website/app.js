@@ -98,21 +98,25 @@ setupShop(document.querySelector('main[data-slug]'));
 const sheet = document.querySelector('.sheet');
 if (sheet) {
   const home = document.title;
-  const scroll = sheet.querySelector('.scroll');
+  let pane = sheet.querySelector('.scroll');
+  const [prev, next, now] = ['.prev', '.next', '.now'].map((s) => sheet.querySelector(s));
   const links = [...document.querySelectorAll('.card a')];
   for (const a of links) a.href = a.href; // vollständige Adresse, weil sich die Seitenadresse gleich ändert
   const pages = new Map();
+  const ready = new Map(); // fertig geladene Rezepte
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const load = (url) => {
     if (!pages.has(url)) {
       const page = fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
         .then((html) => new DOMParser().parseFromString(html, 'text/html'));
+      page.then((p) => ready.set(url, p), () => {});
       page.catch(() => pages.delete(url));
       pages.set(url, page);
     }
     return pages.get(url);
   };
   const animate = async (change, still) => {
-    if (still || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+    if (still || !document.startViewTransition || calm()) return change();
     root.classList.add('lifting');
     const t = document.startViewTransition(change);
     t.ready.catch(() => {});
@@ -121,35 +125,163 @@ if (sheet) {
   };
 
   let current; // Link des offenen Rezepts
+  let first; // Rezept, mit dem das Blatt geöffnet wurde
+  let sliding = false;
+  const fill = (el, page) => {
+    const main = document.importNode(page.querySelector('main'), true);
+    setupShop(main);
+    el.replaceChildren(main);
+    el.scrollTop = 0;
+  };
+  // Nachbar in der Liste, so wie sie gerade gefiltert ist
+  const shown = () => links.filter((a) => !a.closest('.card').hidden);
+  const side = (dir) => {
+    const list = shown();
+    const i = list.indexOf(current);
+    return i < 0 ? undefined : list[i + dir];
+  };
+  const settle = (page) => {
+    const name = page.querySelector('h1').textContent;
+    sheet.setAttribute('aria-label', name);
+    document.title = page.title;
+    for (const [button, dir] of [[prev, -1], [next, 1]]) {
+      const link = side(dir);
+      if (!link && document.activeElement === button) sheet.querySelector('.close').focus();
+      button.hidden = !link;
+      if (link) load(link.href).catch(() => {}); // Nachbarn schon laden, damit das Wischen sofort klappt
+    }
+    return name;
+  };
   const open = async (link, still) => {
-    current = link;
+    current = first = link;
     const page = await load(link.href);
     if (current !== link) return;
     const card = link;
     card.classList.add('morph');
     await animate(() => {
       card.classList.remove('morph');
-      const main = document.importNode(page.querySelector('main'), true);
-      setupShop(main);
-      scroll.replaceChildren(main);
-      sheet.setAttribute('aria-label', main.querySelector('h1').textContent);
-      document.title = page.title;
+      pane.classList.remove('still');
+      fill(pane, page);
+      settle(page);
+      now.textContent = '';
       if (!sheet.open) sheet.showModal();
-      scroll.scrollTop = 0;
+      pane.scrollTop = 0;
     }, still);
   };
   const close = async (still) => {
     const card = current;
     current = undefined;
     if (!sheet.open) return;
+    for (const p of sheet.querySelectorAll('.scroll')) if (p !== pane) p.remove(); // falls gerade gewischt wird
+    pane.style.transform = '';
+    if (!still) await new Promise(requestAnimationFrame); // erst stellt der Browser die alte Scrollposition her
     await animate(() => {
       sheet.close();
-      scroll.replaceChildren();
+      pane.replaceChildren();
       document.title = home;
+      if (card !== first) { // Nach dem Blättern liegt das Rezept vielleicht woanders in der Liste
+        const box = card?.getBoundingClientRect();
+        if (box && (box.top < 80 || box.bottom > innerHeight)) card.scrollIntoView({ block: 'center' });
+      }
       if (!still) card?.classList.add('morph');
     }, still);
     card?.classList.remove('morph');
   };
+
+  // Blättern: beide Rezepte gleiten nebeneinander, beim Wischen ab der Stelle des Fingers
+  const neighbour = (dir) => {
+    const page = side(dir) && ready.get(side(dir).href);
+    if (!page) return;
+    const el = document.createElement('div');
+    el.className = 'scroll still';
+    el.style.transform = `translateX(${dir * 100}%)`;
+    pane.after(el);
+    fill(el, page);
+    return el;
+  };
+  const glide = (el, from, to, ms) => el?.animate(
+    [{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
+    { duration: calm() ? 0 : ms, easing: 'cubic-bezier(0.2, 0.8, 0.25, 1)', fill: 'both' },
+  ).finished.catch(() => {});
+  const turn = async (dir, x = 0, el) => {
+    const from = current;
+    const link = side(dir);
+    if (!link || sliding) return;
+    sliding = true;
+    try {
+      const page = await load(link.href);
+      if (current !== from) return;
+      el ??= neighbour(dir);
+      const w = pane.clientWidth;
+      await Promise.all([glide(pane, x, -dir * w, 380), glide(el, dir * w + x, 0, 380)]);
+      if (current !== from) return el.remove(); // inzwischen geschlossen
+      pane.remove();
+      pane = el;
+      for (const a of pane.getAnimations()) a.cancel();
+      pane.style.transform = '';
+      current = link;
+      history.replaceState({ rezept: link.href }, '', link.href); // X führt weiter direkt zur Liste
+      now.textContent = settle(page);
+    } catch {
+      location.href = link.href;
+    } finally {
+      sliding = false;
+    }
+  };
+  prev.addEventListener('click', () => turn(-1));
+  next.addEventListener('click', () => turn(1));
+  sheet.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowLeft') turn(-1);
+    if (e.key === 'ArrowRight') turn(1);
+  });
+
+  let drag;
+  const track = (e) => {
+    const x = e.clientX - drag.x;
+    const dir = x < 0 ? 1 : -1;
+    if (dir !== drag.dir) {
+      drag.el?.remove();
+      drag.dir = dir;
+      drag.el = neighbour(dir);
+    }
+    drag.dx = drag.el ? x : x / 4; // am Ende der Liste federt es nur
+    pane.style.transform = `translateX(${drag.dx}px)`;
+    if (drag.el) drag.el.style.transform = `translateX(${dir * pane.clientWidth + drag.dx}px)`;
+  };
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || !e.isPrimary || sliding || !current || e.target.closest('.close')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (drag?.id !== e.pointerId) return;
+    if (!drag.on) {
+      const [dx, dy] = [Math.abs(e.clientX - drag.x), Math.abs(e.clientY - drag.y)];
+      if (dy > 10 && dy > dx) drag = undefined; // normales Scrollen
+      if (!drag || dx < 10) return;
+      drag.on = true;
+      drag.x = e.clientX;
+      try { sheet.setPointerCapture(e.pointerId); } catch {}
+    }
+    track(e);
+  });
+  const drop = async (e) => {
+    if (drag?.id !== e.pointerId) return;
+    const { on, el, dir, dx = 0, t } = drag;
+    drag = undefined;
+    if (!on) return;
+    const far = Math.abs(dx) > pane.clientWidth * 0.25 || Math.abs(dx) / (e.timeStamp - t) > 0.4;
+    if (e.type === 'pointerup' && el && far) return turn(dir, dx, el);
+    sliding = true;
+    const old = pane;
+    await Promise.all([glide(old, dx, 0, 260), glide(el, dir * old.clientWidth + dx, dir * old.clientWidth, 260)]);
+    el?.remove();
+    for (const a of old.getAnimations()) a.cancel();
+    old.style.transform = '';
+    sliding = false;
+  };
+  sheet.addEventListener('pointerup', drop);
+  sheet.addEventListener('pointercancel', drop);
 
   for (const a of links) {
     a.addEventListener('pointerdown', () => load(a.href).catch(() => {}));

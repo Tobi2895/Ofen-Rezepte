@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests',
+  fullyParallel: true,
+  workers: process.env.CI ? 3 : 2,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: 'http://127.0.0.1:4173/', locale: 'de-DE', contextOptions: { reducedMotion: 'reduce' }, screenshot: 'only-on-failure' },

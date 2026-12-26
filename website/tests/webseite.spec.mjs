@@ -40,6 +40,71 @@ test('Design-Dateien haben eine Version gegen veralteten Zwischenspeicher', asyn
   await expect(page.locator('script[src]')).toHaveAttribute('src', /app\.js\?v=\w+$/);
 });
 
+const swipe = (page, dx, dy = 0) => page.evaluate(async ([dx, dy]) => {
+  const target = document.querySelector('.sheet .scroll h1');
+  const fire = (type, i) => target.dispatchEvent(new PointerEvent(type, {
+    bubbles: true, cancelable: true, isPrimary: true, pointerId: 7, pointerType: 'touch', clientX: 200 + (dx * i) / 8, clientY: 300 + (dy * i) / 8,
+  }));
+  fire('pointerdown', 0);
+  for (let i = 1; i <= 8; i++) { fire('pointermove', i); await new Promise((r) => setTimeout(r, 16)); }
+  fire('pointerup', 8);
+}, [dx, dy]);
+
+test('Blättern im offenen Rezept: Wischen, Pfeile und Pfeiltasten', async ({ page, isMobile }) => {
+  await page.goto('');
+  const list = page.url();
+  const names = await page.locator('.card h2').allTextContents();
+  const sheet = page.getByRole('dialog');
+  const title = sheet.getByRole('heading', { level: 1 });
+  const [back, forward] = ['Voriges Rezept', 'Nächstes Rezept'].map((name) => sheet.getByRole('button', { name }));
+  await page.locator('.card a').first().click();
+  await expect(title).toHaveText(names[0]);
+  await page.waitForLoadState('networkidle'); // Nachbarn sind geladen
+
+  if (isMobile) {
+    await expect(forward, 'Pfeile nur am PC').toBeHidden();
+    await swipe(page, 200); // vor dem ersten Rezept kommt nichts
+    await expect(title).toHaveText(names[0]);
+    await swipe(page, 0, -200); // Scrollen blättert nicht
+    await expect(title).toHaveText(names[0]);
+    await swipe(page, -200);
+    await expect(title).toHaveText(names[1]);
+    await page.waitForLoadState('networkidle');
+    await swipe(page, -200);
+    await expect(title).toHaveText(names[2]);
+    await swipe(page, 200);
+  } else {
+    await expect(back, 'erstes Rezept hat kein voriges').toBeHidden();
+    await forward.click();
+    await expect(title).toHaveText(names[1]);
+    await page.keyboard.press('ArrowRight');
+    await expect(title).toHaveText(names[2]);
+    await back.click();
+  }
+  await expect(title).toHaveText(names[1]);
+  await expect(sheet.locator('.scroll')).toHaveCount(1);
+  await expectFits(page);
+  await expect(page).toHaveTitle(new RegExp(names[1].split(' ')[0]));
+  await sheet.getByRole('button', { name: 'Rezept schließen' }).click(); // direkt zur Liste, nicht zum vorigen Rezept
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(list);
+  await expect(page.locator('.card a').nth(1)).toBeInViewport();
+});
+
+test('Blättern folgt der Suche', async ({ page }) => {
+  await page.goto('');
+  await page.getByLabel('Was hast du da?').fill('feta');
+  const names = await page.locator('.card:visible h2').allTextContents();
+  await page.locator('.card:visible a').first().click();
+  const title = page.getByRole('dialog').getByRole('heading', { level: 1 });
+  for (const name of names.slice(1)) {
+    await page.keyboard.press('ArrowRight');
+    await expect(title).toHaveText(name);
+  }
+  await page.keyboard.press('ArrowRight'); // Ende der gefilterten Liste
+  await expect(title).toHaveText(names.at(-1));
+});
+
 test('README listet jedes Rezept', () => {
   const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
   expect(slugs.filter((s) => !readme.includes(`rezepte/${s}.md`)), 'fehlen in der README').toEqual([]);
