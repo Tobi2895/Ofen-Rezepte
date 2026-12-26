@@ -79,27 +79,47 @@ function readMeta(r, text) {
 
 const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect y="5" width="32" height="22" rx="7" fill="#0f4b55"/><rect x="4" y="8" width="24" height="16" rx="4" fill="#d8432f"/><circle cx="11" cy="14" r="3" fill="#fff4dc"/><circle cx="20" cy="18" r="3" fill="#fff4dc"/><circle cx="21" cy="12" r="2" fill="#6fa544"/></svg>')}`;
 
-const page = ({ title, root, body, cls }) => `<!doctype html>
-<html lang="de">
+// Läuft vor dem ersten Bild: gewählten Modus setzen und beim Zurückgehen die passende Form finden
+const early = `(() => {
+let mode = 'dark';
+try { mode = localStorage.getItem('modus') === 'light' ? 'light' : 'dark'; } catch {}
+document.documentElement.dataset.theme = mode;
+addEventListener('pagereveal', (e) => {
+  const from = e.viewTransition && window.navigation?.activation?.from?.url;
+  const card = from && [...document.querySelectorAll('.card a')].find((a) => a.href === from);
+  if (!card) return;
+  card.classList.add('morph');
+  e.viewTransition.finished.finally(() => card.classList.remove('morph'));
+});
+})();`;
+
+const page = ({ title, root, body, cls, left }) => `<!doctype html>
+<html lang="de" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0f4b55">
+<meta name="theme-color" content="#06151a">
 <title>${esc(title)}</title>
 <link rel="icon" href="${icon}">
+<link rel="expect" href="#ende" blocking="render">
+<script>${early}</script>
 <link rel="stylesheet" href="${root}style.css">
 <script src="${root}app.js" defer></script>
 </head>
 <body class="${cls}">
+<nav class="bar glass">${left}
+<button type="button" class="mode" role="switch" aria-checked="true"><span>Dunkelmodus</span><i aria-hidden="true"></i></button>
+</nav>
 ${body}
+<div id="ende"></div>
 </body>
 </html>
 `;
 
 const times = (r) => {
   if (!r.time) return '';
-  return `<p class="times"><span><strong>${r.timeText}</strong> Min.</span>${r.fast ? `<span class="fast">schnell in <strong>${r.fast}</strong></span>` : ''}</p>`;
+  return `<p class="times"><span><strong>${r.timeText}</strong> Min.</span>${r.fast ? `<span class="fast">schnell in <strong>${r.fast}</strong> Min.</span>` : ''}</p>`;
 };
 
 const card = (r) => `<li class="card" data-time="${r.fast ?? r.time ?? 999}" data-search="${esc(plain([r.title, ...r.tags, ...r.ingredients].join(' ')).toLowerCase())}">
@@ -109,9 +129,10 @@ ${dish(r)}
 </a></li>`;
 
 const index = (all) => page({
-  title: 'Ofen-Rezepte', root: '', cls: 'home',
+  title: 'Ofen-Rezepte', root: '', cls: 'home', left: '<span class="brand">Ofen-Rezepte</span>',
   body: `<header class="hero">
 <h1>Alles in die Form, ab in den Ofen</h1>
+<div class="show">${dish([...all].sort((a, b) => b.ingredients.length - a.ingredients.length)[0], 'gross')}</div>
 <form class="finder glass" role="search">
 <label for="q">Was hast du da?</label>
 <input id="q" type="search" placeholder="z. B. Feta, Spinat, Gnocchi" autocomplete="off">
@@ -136,13 +157,11 @@ ${g.items.map((i) => `<li><label><input type="checkbox"><span>${inline(i)}</span
 </ul>`).join('\n');
 
 const recipe = (r) => page({
-  title: `${r.title} – Ofen-Rezepte`, root: '../', cls: 'recipe',
-  body: `<nav><a class="back glass" href="../index.html">Alle Rezepte</a></nav>
-<main data-slug="${esc(r.slug)}">
+  title: `${r.title} – Ofen-Rezepte`, root: '../', cls: 'recipe', left: '<a class="back" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Alle Rezepte</a>',
+  body: `<main data-slug="${esc(r.slug)}">
 <header class="top">
 ${dish(r)}
-${dish(r, true)}
-<div class="label glass">
+<div class="title">
 <h1>${esc(r.title)}</h1>
 ${r.intro.map((i) => `<p class="intro">${i}</p>`).join('')}
 ${times(r)}

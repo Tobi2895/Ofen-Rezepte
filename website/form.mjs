@@ -64,18 +64,21 @@ function random(seed) {
   };
 }
 
-export function dish(r, wide = false) {
+// Jede Zutat liegt in drei Schüben (.drop), damit sie beim Öffnen nacheinander hineinfallen kann.
+export function dish(r, suffix = '') {
   const R = random(r.slug);
-  const [W, H] = wide ? [860, 330] : [400, 300];
+  const [W, H] = [400, 300];
   const text = r.ingredients.join('\n').toLowerCase();
   const [, dark, light] = SAUCE.find(([re]) => re.test(text)) ?? SAUCE.at(-1);
-  const id = r.slug.replace(/[^a-z0-9]/gi, '') + (wide ? 'w' : '');
+  const id = r.slug.replace(/[^a-z0-9]/gi, '') + suffix;
   const n = (v) => v.toFixed(1);
   let food = '';
+  let drop = 0;
   for (const [re, count, draw] of FOOD) {
     if (!re.test(text)) continue;
     const placed = [];
-    for (let i = 0; i < count * (wide ? 2.6 : 1.3); i++) {
+    const drops = ['', '', ''];
+    for (let i = 0; i < count * 1.3; i++) {
       // Von mehreren Zufallspunkten den mit dem meisten Abstand nehmen: gleichmäßig verteilt
       let best, far = -1;
       for (let k = 0; k < 6; k++) {
@@ -84,10 +87,11 @@ export function dish(r, wide = false) {
         if (d > far) [best, far] = [p, d];
       }
       placed.push(best);
-      food += `<g transform="translate(${n(best[0])} ${n(best[1])}) rotate(${Math.floor(R() * 360)})">${draw(R)}</g>`;
+      drops[i % 3] += `<g transform="translate(${n(best[0])} ${n(best[1])}) rotate(${Math.floor(R() * 360)})">${draw(R)}</g>`;
     }
+    for (const d of drops) food += `<g class="drop" style="--i:${drop++}">${d}</g>`;
   }
-  return `<svg class="dish${wide ? ' wide' : ''}" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+  return `<svg class="dish" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
 <defs><radialGradient id="s${id}"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
 <clipPath id="c${id}"><rect x="24" y="16" width="${W - 48}" height="${H - 32}" rx="34"/></clipPath></defs>
 <rect x="3" y="${H / 2 - 46}" width="${W - 6}" height="92" rx="24" fill="#d9f3f1" fill-opacity=".28" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>

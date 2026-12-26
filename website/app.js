@@ -1,3 +1,40 @@
+// Dunkelmodus an und aus, bleibt auf diesem Gerät gespeichert
+const root = document.documentElement;
+const mode = document.querySelector('.mode');
+const paint = () => {
+  mode.setAttribute('aria-checked', root.dataset.theme === 'dark');
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--grund').trim();
+};
+paint();
+mode.addEventListener('click', () => {
+  const change = () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('modus', root.dataset.theme); } catch {}
+    paint();
+  };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  const box = mode.lastElementChild.getBoundingClientRect();
+  root.style.setProperty('--x', `${box.x + box.width / 2}px`);
+  root.style.setProperty('--y', `${box.y + box.height / 2}px`);
+  root.classList.add('switching');
+  document.startViewTransition(change).finished.finally(() => root.classList.remove('switching'));
+});
+// Seite kommt aus dem Zwischenspeicher zurück: Modus kann sich inzwischen geändert haben
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  try { root.dataset.theme = localStorage.getItem('modus') === 'light' ? 'light' : 'dark'; } catch {}
+  paint();
+});
+
+// Beim Öffnen wächst genau die angetippte Form ins Rezept
+addEventListener('pageswap', (e) => {
+  const to = e.viewTransition && e.activation?.entry?.url;
+  const card = to && [...document.querySelectorAll('.card a')].find((a) => a.href === to);
+  if (!card) return;
+  card.classList.add('morph');
+  e.viewTransition.finished.finally(() => card.classList.remove('morph'));
+});
+
 // Suche und Zeitfilter auf der Startseite
 const finder = document.querySelector('.finder');
 if (finder) {

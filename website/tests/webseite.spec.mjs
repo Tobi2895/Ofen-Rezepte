@@ -17,8 +17,12 @@ test.afterEach(({ page }) => expect(page.problems, 'Fehler im Browser').toEqual(
 
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const accessible = async (page) => {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`), 'Barrierefreiheit').toEqual([]);
+  for (const mode of ['dark', 'light']) {
+    await page.evaluate((m) => { document.documentElement.dataset.theme = m; }, mode);
+    await page.waitForTimeout(400); // Farbübergänge abwarten
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`), `Barrierefreiheit (${mode})`).toEqual([]);
+  }
 };
 
 test('README listet jedes Rezept', () => {
@@ -76,6 +80,37 @@ for (const slug of slugs) {
     await accessible(page);
   });
 }
+
+test('Dunkelmodus ist an, lässt sich ausschalten und bleibt gemerkt', async ({ page }) => {
+  const html = page.locator('html');
+  const toggle = page.getByRole('switch', { name: 'Dunkelmodus' });
+  await page.goto('');
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.goto(url(slugs[0]));
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+});
+
+test.describe('mit Animationen', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+  test('Form wächst ins Rezept, Zutaten landen in der Form', async ({ page }) => {
+    await page.addInitScript(() => addEventListener('pagereveal', (e) => { window.moved = !!e.viewTransition; }));
+    await page.goto('');
+    await page.locator('.card a').first().click();
+    await expect(page.getByRole('heading', { name: 'Zutaten' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.moved), 'Übergang beim Öffnen').toBe(true);
+    expect(await page.locator('.top .drop').count()).toBeGreaterThan(0);
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'));
+    expect(await page.locator('.top .drop').last().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).isIdentity)).toBe(true);
+    await page.getByRole('switch').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  });
+});
 
 test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
