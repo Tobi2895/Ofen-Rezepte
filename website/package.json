@@ -1,0 +1,12 @@
+{
+  "name": "ofen-rezepte-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "marked": "^18.4.4"
+  }
+}

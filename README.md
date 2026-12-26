@@ -18,3 +18,9 @@ Die Zeiten sind Gesamtzeiten inkl. Vorheizen und Vorbereitung.
 | [Chili-Nudeln mit Bohnen & Mais](rezepte/chili-nudeln-bohnen.md) | 45 Min. | 40 Min. |
 | [Tomaten-Mozzarella-Penne](rezepte/tomaten-mozzarella-penne.md) | 45 Min. | 35 Min. |
 | [Kokos-Kichererbsen-Curry mit Reis](rezepte/kokos-curry-kichererbsen.md) | 55 Min. | 50 Min. |
+
+## Webseite
+
+Bei jeder Änderung auf `main` baut GitHub Actions aus allen Dateien in `rezepte/` automatisch die Webseite neu (`.github/workflows/webseite.yml`). Ein neues Rezept muss dafür nur als MD-Datei im Ordner `rezepte/` liegen.
+
+Lokal ansehen: `cd website && npm ci && npm run build`, dann `website/dist/index.html` öffnen.

@@ -1,0 +1,196 @@
+@font-face {
+  font-family: Gabarito;
+  src: url(gabarito.woff2) format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --petrol: #0f4b55;
+  --tief: #08303a;
+  --tomate: #d8432f;
+  --glut: #f2a03d;
+  --spinat: #4f8a3c;
+  --creme: #fff4dc;
+  --rand: rgb(255 255 255 / 0.34);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+h1, h2 { hyphenate-limit-chars: 12 5 5; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 400 1.0625rem/1.5 Gabarito, system-ui, sans-serif;
+  color: #fff;
+  background: var(--petrol);
+  padding: max(1.25rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 3rem) 4rem;
+}
+
+/* Ofenglut hinter dem Glas */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(50vmax 38vmax at 96% 4%, rgb(242 160 61 / 0.85), transparent 70%),
+    radial-gradient(46vmax 40vmax at 4% 44%, rgb(79 138 60 / 0.8), transparent 70%),
+    radial-gradient(60vmax 42vmax at 84% 100%, rgb(216 67 47 / 0.85), transparent 72%),
+    linear-gradient(160deg, var(--petrol), var(--tief));
+}
+
+.glass {
+  background: linear-gradient(150deg, rgb(8 48 58 / 0.5), rgb(8 48 58 / 0.68));
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid var(--rand);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 18px 40px -18px rgb(4 24 30 / 0.7);
+}
+
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1, h2, h3 { line-height: 1.08; text-wrap: balance; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--creme); outline-offset: 3px; }
+
+/* Startseite */
+.hero, .home main { max-width: 78rem; margin-inline: auto; }
+.hero {
+  display: grid;
+  gap: 1.75rem;
+  padding-block: clamp(1rem, 5vw, 4rem) clamp(1.75rem, 4vw, 3rem);
+}
+.hero h1 {
+  font-size: clamp(2.75rem, 9vw, 6.25rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  max-width: 11ch;
+}
+.finder {
+  border-radius: 1.75rem;
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.finder > label, legend { font-weight: 600; padding: 0; }
+#q {
+  font: inherit;
+  font-size: 1.125rem;
+  color: #fff;
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--rand);
+  background: rgb(255 255 255 / 0.14);
+}
+#q::placeholder { color: rgb(255 255 255 / 0.78); }
+fieldset { border: 0; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; min-width: 0; }
+legend { margin-bottom: 0.5rem; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span {
+  display: block;
+  padding: 0.6rem 1rem;
+  border-radius: 99px;
+  border: 1px solid var(--rand);
+  cursor: pointer;
+}
+fieldset input:checked + span { background: var(--creme); color: var(--tief); font-weight: 600; }
+fieldset input:focus-visible + span { outline: 3px solid var(--creme); outline-offset: 3px; }
+
+.count { margin-bottom: 1rem; }
+.grid { display: grid; gap: clamp(1.25rem, 2.5vw, 2rem); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.card a { position: relative; display: block; text-decoration: none; border-radius: 2.75rem; }
+.dish { display: block; width: 100%; height: auto; filter: drop-shadow(0 16px 18px rgb(4 24 30 / 0.45)); }
+.card .label {
+  position: absolute;
+  inset: auto 9% 9%;
+  padding: 0.8rem 1rem 0.85rem;
+  border-radius: 1.4rem;
+}
+.card h2 { font-size: 1.3rem; font-weight: 700; hyphens: auto; }
+.times { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: 0.35rem; }
+.times strong { font-weight: 700; }
+.fast { color: #ffd48a; }
+.empty { padding: 1.5rem; border-radius: 1.5rem; }
+
+/* Rezept */
+.recipe nav, .recipe main { max-width: 68rem; margin-inline: auto; }
+.back { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 99px; text-decoration: none; font-weight: 600; }
+.top { margin-top: 1.25rem; }
+.top .wide { display: none; }
+.top .label {
+  position: relative;
+  width: min(92%, 44rem);
+  margin: -5.5rem auto 0;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: 2rem;
+}
+.top h1 { font-size: clamp(2rem, 5.5vw, 3.5rem); font-weight: 800; letter-spacing: -0.02em; hyphens: auto; }
+.top .intro { margin-top: 0.6rem; }
+.top .times { font-size: 1.3rem; margin-top: 0.8rem; }
+
+.cols, .col { display: grid; gap: 1.25rem; }
+.cols { margin-top: 1.25rem; }
+.col { min-width: 0; }
+.cols section { border-radius: 1.75rem; padding: clamp(1.25rem, 3vw, 2rem); min-width: 0; overflow-wrap: break-word; }
+.cols h2 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1rem; }
+.cols h3 { font-size: 1.0625rem; font-weight: 700; margin: 1.25rem 0 0.35rem; }
+.ingredients li { padding-block: 0.5rem; border-top: 1px solid rgb(255 255 255 / 0.18); }
+.ingredients li:first-child { border-top: 0; padding-top: 0; }
+.steps ol { counter-reset: s; display: grid; gap: 1.15rem; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.1rem 1fr; gap: 0.75rem; font-size: 1.125rem; }
+.steps li::before { content: counter(s); font-size: 2rem; font-weight: 800; line-height: 0.95; color: #ffd48a; }
+.notes p + p { margin-top: 0.8rem; }
+.notes ul { list-style: disc; padding-left: 1.2rem; }
+
+.where { margin: -0.6rem 0 0.6rem; }
+.checks label { display: grid; grid-template-columns: 1.5rem 1fr; gap: 0.75rem; padding-block: 0.5rem; cursor: pointer; }
+.checks input { width: 1.4rem; height: 1.4rem; margin: 0.05rem 0 0; accent-color: var(--glut); }
+.checks input:checked + span { text-decoration: line-through; opacity: 0.7; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  padding: 0.65rem 1.1rem;
+  border-radius: 99px;
+  border: 1px solid var(--rand);
+  background: none;
+  cursor: pointer;
+}
+.copy { background: var(--creme); color: var(--tief); }
+.said:not(:empty) { margin-top: 0.75rem; }
+
+@media (min-width: 52rem) {
+  .finder { grid-template-columns: 1fr auto; column-gap: 2rem; align-items: start; }
+  .finder > label { grid-area: 1 / 1; }
+  #q { grid-area: 2 / 1; }
+  .finder fieldset { grid-area: 1 / 2 / span 2; margin: 0; }
+  .cols { grid-template-columns: 5fr 7fr; align-items: start; }
+  .top .dish { display: none; }
+  .top .wide { display: block; }
+  .top .label { margin-top: -8.5rem; }
+}
+
+/* Am Handy: Zutaten, Schritte, Tipps, dann Einkaufsliste */
+@media (max-width: 51.99rem) {
+  .col { display: contents; }
+  .shop { order: 1; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--tief); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+@media print {
+  body { background: none; color: #000; padding: 0; }
+  body::before, nav, .dish, .actions { display: none; }
+  .glass { background: none; border: 0; box-shadow: none; }
+  .top .label { margin: 0; width: auto; }
+  .fast, .steps li::before { color: #000; }
+}
