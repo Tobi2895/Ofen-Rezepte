@@ -97,12 +97,26 @@ test('Blättern folgt der Suche', async ({ page }) => {
   const names = await page.locator('.card:visible h2').allTextContents();
   await page.locator('.card:visible a').first().click();
   const title = page.getByRole('dialog').getByRole('heading', { level: 1 });
+  await expect(title).toHaveText(names[0]);
   for (const name of names.slice(1)) {
     await page.keyboard.press('ArrowRight');
     await expect(title).toHaveText(name);
   }
   await page.keyboard.press('ArrowRight'); // Ende der gefilterten Liste
   await expect(title).toHaveText(names.at(-1));
+});
+
+test('Schnelles Blättern mit Animation überspringt kein Rezept', async ({ browser, baseURL, isMobile }) => {
+  test.skip(isMobile, 'Pfeiltasten gibt es nur am PC');
+  const page = await browser.newPage({ baseURL, reducedMotion: 'no-preference' });
+  await page.goto('');
+  const names = await page.locator('.card h2').allTextContents();
+  await page.locator('.card a').first().click();
+  const sheet = page.locator('.sheet');
+  await expect(sheet).toHaveAttribute('aria-label', names[0]);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(sheet).toHaveAttribute('aria-label', names[3]);
+  await page.close();
 });
 
 test('README listet jedes Rezept', () => {

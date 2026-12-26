@@ -405,6 +405,10 @@ html:has(.sheet[open]) { overflow: hidden; }
   @keyframes licht { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .glass, .card .label { background: var(--grund); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

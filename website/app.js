@@ -174,7 +174,7 @@ if (sheet) {
     if (!sheet.open) return;
     for (const p of sheet.querySelectorAll('.scroll')) if (p !== pane) p.remove(); // falls gerade gewischt wird
     pane.style.transform = '';
-    if (!still) await new Promise(requestAnimationFrame); // erst stellt der Browser die alte Scrollposition her
+    if (!still) await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 80); }); // erst stellt der Browser die alte Scrollposition her
     await animate(() => {
       sheet.close();
       pane.replaceChildren();
@@ -194,6 +194,7 @@ if (sheet) {
     if (!page) return;
     const el = document.createElement('div');
     el.className = 'scroll still';
+    el.inert = true; // erst bedienbar, wenn es angekommen ist
     el.style.transform = `translateX(${dir * 100}%)`;
     pane.after(el);
     fill(el, page);
@@ -206,7 +207,7 @@ if (sheet) {
   const turn = async (dir, x = 0, el) => {
     const from = current;
     const link = side(dir);
-    if (!link || sliding) return;
+    if (!link) return;
     sliding = true;
     try {
       const page = await load(link.href);
@@ -217,6 +218,7 @@ if (sheet) {
       if (current !== from) return el.remove(); // inzwischen geschlossen
       pane.remove();
       pane = el;
+      pane.inert = false;
       for (const a of pane.getAnimations()) a.cancel();
       pane.style.transform = '';
       current = link;
@@ -228,12 +230,24 @@ if (sheet) {
       sliding = false;
     }
   };
-  prev.addEventListener('click', () => turn(-1));
-  next.addEventListener('click', () => turn(1));
+  // Schnelles Drücken geht nicht verloren, sondern wird nacheinander abgearbeitet
+  let waiting = 0;
+  const step = async (dir) => {
+    waiting += dir;
+    if (sliding) return;
+    while (waiting && current) {
+      const d = Math.sign(waiting);
+      waiting -= d;
+      await turn(d);
+    }
+    waiting = 0;
+  };
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
   sheet.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'ArrowLeft') turn(-1);
-    if (e.key === 'ArrowRight') turn(1);
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
   });
 
   let drag;
