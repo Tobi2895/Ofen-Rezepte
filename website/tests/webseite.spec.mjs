@@ -101,6 +101,7 @@ test('Dunkelmodus ist an, lässt sich ausschalten und bleibt gemerkt', async ({ 
   const toggle = page.getByRole('switch', { name: 'Dunkelmodus' });
   await page.goto('');
   await expect(toggle).toBeChecked();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await toggle.click();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await page.goto(url(slugs[0]));

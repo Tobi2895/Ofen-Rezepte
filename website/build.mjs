@@ -103,7 +103,7 @@ const page = ({ title, root, body, cls, left }) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#06151a">
+<meta name="theme-color" content="#000">
 <title>${esc(title)}</title>
 <link rel="icon" href="${icon}">
 <link rel="expect" href="#ende" blocking="render">
