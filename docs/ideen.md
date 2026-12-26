@@ -6,9 +6,20 @@ Noch nicht umgesetzt. Erledigtes bitte hier streichen und in [webseite.md](webse
 
 **Wunsch:** Nach dem Kochen direkt im Rezept notieren, was besser werden soll („5 Min. länger“, „mehr Senf“). Später arbeitet Claude die Kommentare in die Rezepte ein.
 
-**Stand:** besprochen am 26.12.2026, vorerst zurückgestellt.
+**Stand:** Der Weg über das eigene NAS ist geplant, aber noch nicht begonnen (26.12.2026).
 
-**Bevorzugter Weg: privates Repo als Datenspeicher**
+**Geplanter Weg: Webseite auf dem eigenen NAS**
+
+- GitHub bleibt zum Entwickeln und Testen und baut zusätzlich ein Docker-Image (ghcr.io).
+- Auf dem NAS läuft ein Container mit Webseite, kleiner Schnittstelle und SQLite-Datenbank. Darin liegen Kommentare, Einkaufsliste und Wochenplan.
+- Das NAS holt sich neue Versionen selbst, z. B. stündlich. GitHub braucht keinen Zugang zum Heimnetz.
+- Zugriff von unterwegs nur per VPN, kein offener Port am Router.
+- Kommentare werden regelmäßig in ein privates Repo kopiert, damit Claude sie lesen und einarbeiten kann.
+- GitHub Pages bleibt als Reserve online und muss ohne Datenbank weiter funktionieren.
+- Keinen selbst gehosteten Runner für dieses öffentliche Repo verwenden.
+- Die Datenbank vor dem Backup sauber kopieren.
+
+**Alternative mit weniger Aufwand: privates Repo als Datenspeicher**
 
 GitHub Pages kann nichts speichern. Ein zweites, privates Repo (z. B. `Ofen-Daten`) kann aber als Speicher dienen. Die Webseite liest und schreibt dort über die GitHub-API eine Datei.
 
@@ -20,7 +31,7 @@ Einrichtung durch den Besitzer:
 2. Zugangsschlüssel erstellen (Fine-grained Token), nur für dieses Repo, nur „Contents: Read and write“.
 3. Schlüssel auf jedem Gerät einmal auf der Webseite eintragen.
 
-Beim Bauen beachten:
+Beim Bauen beachten (Schlüssel nur bei dieser Alternative, der Rest gilt für beide Wege):
 - Der Schlüssel darf nie in diesem Repo, in Logs oder im Chat landen. Er liegt nur im Browser. Es braucht einen Knopf zum Entfernen.
 - Ohne Schlüssel und ohne Internet muss die Seite wie bisher funktionieren.
 - Zwei Geräte können gleichzeitig ändern: vor dem Schreiben den neuesten Stand holen, bei Konflikt zusammenführen statt überschreiben.
@@ -28,7 +39,7 @@ Beim Bauen beachten:
 - Verständliche Meldung, wenn der Schlüssel abgelaufen ist.
 - Kommentare haben Rezept, Datum, Text und Status „offen“ oder „eingearbeitet“.
 
-Verworfene Alternativen:
+Weitere Möglichkeiten, nicht bevorzugt:
 - **GitHub Issues:** am einfachsten, aber öffentlich, und zum Schreiben muss man GitHub öffnen. Liste und Wochenplan bleiben getrennt.
 - **Firebase oder Supabase:** echte Datenbank, aber ein weiteres Konto und mehr Einrichtung. Claude kommt voraussichtlich nicht direkt an die Daten.
 - **Nur auf dem Gerät:** nicht synchron, geht beim Löschen der Browserdaten verloren.
