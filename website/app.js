@@ -337,9 +337,11 @@ if (sheet) {
       const ms = x ? 340 : 480;
       await Promise.all([glide(leaf, pushed(x), pushed(end), ms, easing), glide(el, below(x), below(end), ms, easing)]);
       if (current !== from) return el.remove(); // inzwischen geschlossen
+      const focused = leaf.contains(document.activeElement);
       leaf.remove();
       leaf = el;
       leaf.inert = false;
+      if (focused) leaf.querySelector('.close').focus({ preventScroll: true }); // sonst reagieren die Pfeiltasten nicht mehr
       for (const a of leaf.getAnimations()) a.cancel();
       leaf.style.transform = '';
       current = link;

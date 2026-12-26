@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { dish } from './form.mjs';
 import { buyScaled, leftovers, scale, shelf, shopItems, usesFor } from './logik.js';
+import { facts } from './naehrwerte.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '..', 'rezepte');
@@ -73,6 +74,7 @@ function parse(slug, md) {
     else (r.swap ??= {})[i] = text;
   }
   r.items = shopItems(r.shop, r.ingredients);
+  r.facts = facts(r.ingredients);
   return r;
 }
 
@@ -185,6 +187,12 @@ const choices = (r) => `<div class="choices">${r.fastSteps.length ? `<form class
 <form class="portions"><fieldset><legend>Portionen</legend>
 ${[2, 3, 4].map((n) => `<label><input type="radio" name="p" value="${n}"${n === 2 ? ' checked' : ''}><span>${n}</span></label>`).join('\n')}</fieldset></form></div>`;
 
+const euro = (n) => `${n.toFixed(2).replace('.', ',')} €`;
+const factBlock = ({ facts: f }) => `<section class="glass facts"><h2>Pro Portion</h2>
+<dl><div><dt>Energie</dt><dd>${f.kcal} kcal</dd></div><div><dt>Eiweiß</dt><dd>${f.protein} g</dd></div><div><dt>Kohlenhydrate</dt><dd>${f.carbs} g</dd></div><div><dt>Fett</dt><dd>${f.fat} g</dd></div><div><dt>Zutatenpreis</dt><dd>${euro(f.euro)}</dd></div></dl>
+<p class="hint">Alles geschätzt, mit typischen Werten und Eigenmarken-Preisen von Dezember 2026. Der Preis zählt nur die verbrauchte Menge, ohne Gewürze und Extras.</p></section>
+`;
+
 // „Reste verwerten“: was bei 2, 3 und 4 Portionen übrig bleibt und welches Rezept es braucht
 const restBlock = (r) => {
   const blocks = [2, 3, 4].map((p) => {
@@ -212,7 +220,7 @@ ${dish(r, 'rezept')}
 <h1>${esc(r.title)}</h1>
 ${r.intro.map((i) => `<p class="intro">${i}</p>`).join('')}
 ${choices(r)}
-${r.tags.length ? `<p class="tags">${r.tags.map(esc).join(', ')}</p>` : ''}
+<p class="tags">${[...r.tags, `ca. ${r.facts.kcal} kcal und ${euro(r.facts.euro)} pro Portion`].map(esc).join(', ')}</p>
 </div>
 </header>
 <div class="cols">
@@ -239,7 +247,7 @@ ${r.notes.length ? `<section class="glass notes"><h2>Tipps und Varianten</h2>
 <p class="bigger" hidden>Mengen in den Tipps gelten für 2 Portionen.</p>
 ${r.notes.join('\n')}
 </section>` : ''}
-${restBlock(r)}</div>
+${restBlock(r)}${factBlock(r)}</div>
 </div>
 </main>`,
 });
@@ -286,6 +294,7 @@ const recipes = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => {
   for (const [k, name] of [['ingredients', 'Zutaten'], ['steps', 'Schritte'], ['shop', 'Einkaufsliste']])
     if (!r[k].length) console.log(`::warning file=rezepte/${f}::${name} nicht erkannt`);
   for (const i of r.items) if (!i.basic && shelf(i.name) === 'Sonstiges') console.log(`::warning file=rezepte/${f}::Kein Regal für „${i.name}“ (logik.js)`);
+  for (const u of r.facts.unknown) console.log(`::warning file=rezepte/${f}::Nährwert fehlt für „${u}“ (naehrwerte.js)`);
   if (r.fast && !r.fastSteps.length) console.log(`::warning file=rezepte/${f}::Schnell-Variante hat keine eigenen Schritte`);
   if (!r.time) console.log(`::warning file=rezepte/${f}::Gesamtzeit nicht erkannt`);
   return r;

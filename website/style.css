@@ -254,6 +254,13 @@ option { color: #000; background: #fff; }
 .rest li:not(:has(div)) { display: block; }
 .plus { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; border: 1px solid var(--rand); background: var(--feld); font-size: 1.5rem; line-height: 1; }
 
+/* Nährwerte und Preis */
+.facts div { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.55rem; border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.facts div:first-child { border-top: 0; padding-top: 0; }
+.facts dl, .facts dd { margin: 0; }
+.facts dd { font-weight: 600; }
+.facts .hint { margin-top: 0.8rem; font-size: 0.9375rem; color: var(--leise); }
+
 /* Wochenplan */
 .days { display: grid; gap: 0.75rem; }
 .day { display: grid; grid-template-columns: 9.5rem 1fr auto auto auto; align-items: center; gap: 0.5rem 1rem; padding: 0.9rem 0.9rem 0.9rem 1.5rem; border-radius: 1.6rem; min-height: 5rem; }
@@ -469,6 +476,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .col { display: contents; }
   .shop { order: 1; }
   .rest { order: 2; }
+  .facts { order: 3; }
   fieldset label > span { padding-inline: clamp(0.6rem, 3.4vw, 1.1rem); }
 }
 

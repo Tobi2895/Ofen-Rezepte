@@ -5,7 +5,7 @@ const FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 
 const NUM = '(?:\\d+(?:,\\d+)?|[½¼¾⅓⅔])';
 const PLURAL = {
   Dose: 'Dosen', Packung: 'Packungen', Becher: 'Becher', Beutel: 'Beutel', Kugel: 'Kugeln', Schale: 'Schalen', Bund: 'Bund', Prise: 'Prisen',
-  Zwiebel: 'Zwiebeln', Apfel: 'Äpfel', Knoblauchzehe: 'Knoblauchzehen', Zitrone: 'Zitronen', Knolle: 'Knollen', Tüte: 'Tüten', Paprika: 'Paprika',
+  Zwiebel: 'Zwiebeln', Apfel: 'Äpfel', Knoblauchzehe: 'Knoblauchzehen', Zitrone: 'Zitronen', Knolle: 'Knollen', Tüte: 'Tüten', Paprika: 'Paprika', Fladenbrot: 'Fladenbrote',
 };
 const SINGULAR = Object.fromEntries(Object.entries(PLURAL).map(([one, many]) => [many, one]));
 const WHOLE = /^(Prise|Knoblauchzehe)/; // davon gibt es keine halben
@@ -43,7 +43,7 @@ export function amounts(text) {
     let v = value(b ?? a);
     let unit = SINGULAR[word] ?? word;
     if (unit === 'kg' || unit === 'l') { v *= 1000; unit = unit === 'kg' ? 'g' : 'ml'; }
-    if (/^(Zwiebel|Apfel|Zitrone|Paprika)$/.test(unit)) unit = 'Stück';
+    if (/^(Zwiebel|Apfel|Zitrone|Paprika|Eier|Fladenbrot)$/.test(unit)) unit = 'Stück';
     found[unit] ??= v;
   }
   return found;
@@ -99,7 +99,11 @@ export function buy({ name, need = {}, pack, optional, have }) {
       const size = pack.n >= 1000 && pack.unit === 'g' ? `${pretty(pack.n / 1000)} kg` : `${pack.n} ${pack.unit}`;
       text += `, ${count > 1 ? `${count} × ` : ''}${size}`;
       if (count * pack.n > need[pack.unit] * 1.02) extra.unshift(`gebraucht: ${pretty(need[pack.unit], pack.unit)} ${pack.unit}`);
-    } else text += `, ${count} ${count > 1 ? PLURAL[pack.unit] ?? pack.unit : pack.unit}`;
+    } else {
+      const n = count * pack.n; // z. B. Eier im 6er-Pack
+      text += `, ${n} ${n > 1 ? PLURAL[pack.unit] ?? pack.unit : pack.unit}`;
+      if (pack.n > 1 && n > need[pack.unit]) extra.unshift(`gebraucht: ${pretty(need[pack.unit])}`);
+    }
   } else if (need.g || need.ml) text += need.g ? `, ${pretty(need.g, 'g')} g` : `, ${pretty(need.ml, 'ml')} ml`;
   else if (pack) text += `, ${pack.n} ${pack.unit}`;
   return text + (extra.length ? ` (${extra.join(', ')})` : '');
@@ -110,14 +114,15 @@ export const buyScaled = (item, factor) => buy({ ...item, need: times(item.need 
 
 // Regale in der Reihenfolge, in der man meist durch den Laden geht. Tiefkühl zuletzt, damit nichts auftaut.
 const SHELVES = [
+  ['Brot', /brot|naan|wraps?$|tortillas?$/i],
   ['Tiefkühl', /^tk-|tiefkühl/i],
   ['Konserven', /passierte|gehackte|stückige|kidneybohnen|kichererbsen|bohnen|^mais|kokosmilch|sauerkraut/i],
   ['Soßen und Gewürze', /soße|sauce|sesam|essig|(?<!schupf)öl$|pulver|senf|mark$|pesto|nüsse|kerne/i],
-  ['Kühlregal', /frische (gnocchi|eier|gemüsemaul|käse-|tort|nudeln)|gnocchi|spätzle|maultaschen|tortellini|schupfnudeln|sahne|schmand|joghurt|butter|milch|feta|mozzarella|gouda|käse|parmesan|tofu|lachs|hähnchen|hack|^eier/i],
+  ['Kühlregal', /frische (gnocchi|eier|gemüsemaul|käse-|tort|nudeln)|gnocchi|spätzle|maultaschen|tortellini|schupfnudeln|sahne|schmand|joghurt|butter|milch|feta|mozzarella|gouda|käse|parmesan|tofu|halloumi|lachs|hähnchen|hack|^eier/i],
   ['Nudeln und Reis', /fusilli|penne|makkaroni|linguine|spaghetti|nudeln|kritharaki|reis|linsen|couscous|bulgur/i],
   ['Obst und Gemüse', /zwiebel|knoblauch|champignon|apfel|zitrone|limette|paprika|tomate|kartoffel|möhre|karotte|zucchini|aubergine|kürbis|lauch|spinat|brokkoli|ingwer|basilikum|petersilie/i],
 ];
-const ORDER = ['Obst und Gemüse', 'Kühlregal', 'Nudeln und Reis', 'Konserven', 'Soßen und Gewürze', 'Sonstiges', 'Tiefkühl'];
+const ORDER = ['Obst und Gemüse', 'Brot', 'Kühlregal', 'Nudeln und Reis', 'Konserven', 'Soßen und Gewürze', 'Sonstiges', 'Tiefkühl'];
 export const shelf = (name) => SHELVES.find(([, re]) => re.test(name))?.[0] ?? 'Sonstiges';
 
 function combine(chosen) {

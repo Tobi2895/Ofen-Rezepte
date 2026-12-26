@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { facts } from '../naehrwerte.js';
 import { buyScaled, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
@@ -171,6 +172,14 @@ test('Regale und Reste stimmen', () => {
   expect(leftovers([{ items: a.items, factor: 2, title: 'a' }]), 'ganze Packungen lassen nichts übrig').toEqual([]);
 });
 
+test('Nährwerte und Eier-Packungen werden richtig gerechnet', () => {
+  const f = facts(['250 g Penne (½ Packung)', '1 EL Olivenöl', '300 ml Wasser + 1 TL Gemüsebrühe-Pulver', 'Optional: 50 g Parmesan']);
+  expect(f).toMatchObject({ kcal: 500, protein: 16, unknown: [] }); // (888 + 107) / 2
+  expect(facts(['200 g Einhornfleisch']).unknown).toEqual(['200 g Einhornfleisch']);
+  const [eggs] = shopItems([{ title: '', items: ['Eier, 6 Stück'] }], ['4 Eier (Größe M)']);
+  expect([1, 1.5, 2].map((x) => buyScaled(eggs, x))).toEqual(['Eier, 6 Stück (gebraucht: 4)', 'Eier, 6 Stück', 'Eier, 12 Stück (gebraucht: 8)']);
+});
+
 test('Wochenplan füllt die Einkaufsliste', async ({ page }) => {
   await page.goto('woche.html');
   await expect(page.locator('.day')).toHaveCount(7);
@@ -185,7 +194,7 @@ test('Wochenplan füllt die Einkaufsliste', async ({ page }) => {
   // Der Schmand-Rest vom Montag bringt die Chili-Nudeln nach oben
   await page.getByRole('button', { name: 'Rezept für Mittwoch wählen' }).click();
   await expect(page.locator('.options li').first()).toContainText('Verwertet 100 g Schmand');
-  await page.locator('.options button').first().click();
+  await page.locator('.options').getByRole('button', { name: /^Chili-Nudeln/ }).click();
   await page.locator('.day').nth(2).locator('.portions label').last().click();
   await expectFits(page);
   await accessible(page);
@@ -223,7 +232,7 @@ test('Reste verwerten: Vorschlag öffnet das Rezept und kommt auf die Liste', as
   const sheet = page.locator('.sheet');
   await expect(sheet.locator('.rest')).toContainText('100 g Schmand übrig');
   await expectFits(page);
-  await sheet.locator('.rest a').first().click();
+  await sheet.locator('.rest a:visible', { hasText: 'Chili-Nudeln' }).click();
   await expect(sheet).toHaveAttribute('aria-label', /Chili-Nudeln/);
   await expect(sheet).toBeVisible();
   await page.goto('einkauf.html');
@@ -398,6 +407,15 @@ for (const slug of slugs) {
     expect(await page.locator('.ingredients li').count(), 'Zutaten').toBeGreaterThan(0);
     expect(await page.locator('.steps li').count(), 'Schritte').toBeGreaterThan(0);
     expect(await page.locator('.checks li').count(), 'Einkaufsliste').toBeGreaterThan(0);
+    const lines = await page.locator('.ingredients li:not(.v-fast)').allTextContents();
+    const f = facts(lines);
+    expect(f.unknown, 'fehlen in naehrwerte.js').toEqual([]);
+    expect(f.kcal).toBeGreaterThan(300);
+    expect(f.kcal).toBeLessThan(1400);
+    expect(Math.abs((4 * f.protein + 4 * f.carbs + 9 * f.fat) / f.kcal - 1), 'Nährwerte passen zusammen').toBeLessThan(0.12);
+    expect(f.euro).toBeGreaterThan(0.8);
+    expect(f.euro).toBeLessThan(6);
+    await expect(page.locator('.facts')).toContainText(`${f.kcal} kcal`);
     await expect(page.locator('.choices'), 'Gesamtzeit').toContainText(/\d+ Min\./);
     if (/Schnell-Variante ca/.test(readFileSync(new URL(`${slug}.md`, folder), 'utf8'))) {
       await page.locator('.variant label').last().click();
