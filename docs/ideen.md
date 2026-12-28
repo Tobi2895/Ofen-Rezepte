@@ -48,8 +48,6 @@ Weitere Möglichkeiten, nicht bevorzugt:
 
 - **Timer in den Schritten:** Tipp auf „15 Min.“ startet einen Countdown. Auf dem iPhone klingelt er nur, solange die Seite offen ist. „Backen starten“ zeigt die Backzeit schon an, aber ohne Klingeln.
 - **Kochmodus:** große Schrift, ein Schritt nach dem anderen, Display bleibt an.
-- **Bewertung und Notizen:** Sterne und eigene Anmerkungen. Am besten zusammen mit den Kommentaren bauen.
-- **„Zuletzt gekocht“:** Gericht abhaken, „Überrasch mich“ schlägt dann bevorzugt etwas anderes vor.
 
 ## Beim Einkaufen und Aussuchen
 

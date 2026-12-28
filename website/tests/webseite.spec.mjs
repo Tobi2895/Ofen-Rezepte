@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { checkout, facts } from '../naehrwerte.js';
-import { arrange, bakeTimes, buyScaled, fillWeek, kind, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
+import { arrange, bakeTimes, buyScaled, fillWeek, kind, leftovers, merge, scale, shelf, shopItems, taste, usesFor } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
 const folder = new URL('../../rezepte/', import.meta.url);
@@ -34,6 +34,11 @@ const accessible = async (page) => {
     const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(violations.map((v) => `${v.id}: ${v.nodes[0].target}`), `Barrierefreiheit (${mode})`).toEqual([]);
   }
+};
+
+// Am Handy zeigt das Rezept immer nur einen Abschnitt, am PC gibt es die Leiste nicht
+const tab = async (page, name) => {
+  if (page.viewportSize().width < 832) await page.locator('.tabs').last().getByRole('button', { name }).click();
 };
 
 test('Design-Dateien haben eine Version gegen veralteten Zwischenspeicher', async ({ page }) => {
@@ -355,6 +360,78 @@ test('Wochenvorschlag bevorzugt Rezepte, die Packungen aufbrauchen', () => {
   expect(fillWeek(all, [], 2, [], () => 0).map((x) => x.slug).sort()).toEqual(['a', 'b']);
 });
 
+test('Leiste im Rezept schaltet zwischen Zutaten, Schritten und Einkaufen um', async ({ page, isMobile }) => {
+  await page.goto('');
+  await page.locator('.card a').first().click();
+  const see = (q) => page.locator(`.leaf ${q}`);
+  await expect(see('.ingredients')).toBeVisible();
+  if (!isMobile) {
+    await expect(see('.tabs')).toBeHidden();
+    for (const q of ['.steps', '.shop', '.cooked']) await expect(see(q)).toBeVisible();
+    return;
+  }
+  await expect(see('.steps')).toBeHidden();
+  for (const [name, shown, hidden] of [['Schritte', '.steps', '.ingredients'], ['Einkaufen', '.shop', '.steps'], ['Zutaten', '.ingredients', '.shop']]) {
+    await expect(see('.tabs')).toBeInViewport({ ratio: 1 });
+    await see('.tabs').getByRole('button', { name }).click();
+    await expect(see(shown)).toBeInViewport();
+    await expect(see(hidden)).toBeHidden();
+    await expect.poll(async () => (await see(shown).boundingBox()).y, 'Abschnitt beginnt oben').toBeLessThan(180);
+    expect((await see(shown).locator('h2').boundingBox()).y, 'nicht vom X verdeckt').toBeGreaterThan((await see('.close').boundingBox()).y + 40);
+    await expectFits(page);
+    await accessible(page);
+  }
+});
+
+test('Gekocht: Sterne und Notiz speichern, kopieren und löschen', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }));
+  await page.goto('');
+  await expect(page.locator('.log')).toBeHidden();
+  const name = await page.locator('.card h2').first().textContent();
+  await page.locator('.card a').first().click();
+  await tab(page, 'Schritte');
+  const box = page.locator('.leaf .cooked');
+  await expect(box.locator('.send')).toBeHidden();
+  await box.locator('.stars label').nth(3).click();
+  await box.locator('textarea').fill('5 Min. länger');
+  await page.keyboard.press('ArrowRight'); // blättert beim Schreiben nicht weiter
+  await expect(page.locator('.sheet')).toHaveAttribute('aria-label', name);
+  await box.getByRole('button', { name: 'Als gekocht speichern' }).click();
+  await expect(box.locator('.past li')).toHaveCount(1);
+  await expect(box.locator('.past')).toContainText('★ 4 von 5');
+  await expect(box.locator('.past')).toContainText('5 Min. länger');
+  await expect(box.locator('textarea')).toHaveValue('');
+  await expectFits(page);
+  await accessible(page);
+  await page.getByRole('button', { name: 'Rezept schließen' }).click();
+  await expect(page.locator('.card .was').first()).toContainText('★ 4 von 5, zuletzt am');
+  await page.getByRole('button', { name: '1 neue Rückmeldung kopieren' }).click();
+  await expect(page.locator('.log .told')).toContainText('1 kopiert');
+  const copied = await page.evaluate(() => window.copied);
+  expect(copied).toContain(name);
+  expect(copied).toMatch(/2 Portionen\): 4 von 5 Sternen\. 5 Min\. länger$/);
+  await accessible(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Alle nochmal kopieren' })).toBeVisible();
+  await page.locator('.card a').first().click();
+  await tab(page, 'Schritte');
+  await box.getByRole('button', { name: /löschen/ }).click();
+  await expect(box.locator('.past li')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rezept schließen' }).click();
+  await expect(page.locator('.log')).toBeHidden();
+  await expect(page.locator('.card .was').first()).toBeHidden();
+});
+
+test('Beliebtes kommt eher dran, gerade Gekochtes und Schlechtes nicht', () => {
+  const now = new Date('2026-12-28T18:00');
+  expect(taste([], now)).toBe(0);
+  expect(taste([{ d: '2026-11-01', s: 5 }], now)).toBeLessThan(0);
+  expect(taste([{ d: '2026-12-27', s: 5 }], now)).toBeGreaterThan(0.8);
+  expect(taste([{ d: '2026-11-01', s: 2 }], now)).toBeGreaterThan(0.8);
+  const r = (slug) => ({ slug, title: slug, items: [] });
+  expect(fillWeek([r('a'), r('b'), r('c')], [], 1, [], () => 0.5, (x) => (x.slug === 'b' ? -0.6 : 0))[0].slug).toBe('b');
+});
+
 test('Mengen werden richtig umgerechnet', () => {
   for (const [from, factor, to] of [
     ['250 g Penne (½ Packung)', 1.5, '375 g Penne (¾ Packung)'],
@@ -432,6 +509,7 @@ test('Wochenplan füllt die Einkaufsliste', async ({ page }) => {
 
 test('Aus dem Rezept einplanen, ohne doppelt einzukaufen', async ({ page }) => {
   await page.goto(url('gnocchi-ratatouille-feta'));
+  await tab(page, 'Einkaufen');
   await page.locator('.collect').click();
   await page.getByLabel('Im Wochenplan').selectOption('fr');
   await expect(page.locator('.collect')).toHaveText('Über den Wochenplan auf der Liste');
@@ -450,6 +528,7 @@ test('Reste verwerten: Vorschlag öffnet das Rezept und kommt auf die Liste', as
   const sheet = page.locator('.sheet');
   await expect(sheet.locator('.rest')).toContainText('100 g Schmand übrig');
   await expectFits(page);
+  await tab(page, 'Einkaufen');
   await sheet.locator('.rest a:visible', { hasText: 'Burrito-Reis' }).click();
   await expect(sheet).toHaveAttribute('aria-label', /Burrito-Reis/);
   await expect(sheet).toBeVisible();
@@ -473,7 +552,9 @@ test('Portionen und Schnell-Variante ändern Zutaten, Schritte und Einkaufsliste
   await expect(page.locator('.ingredients .bigger')).toBeVisible();
   await page.locator('.variant label').last().click();
   await expect(water).toContainText('700 ml Wasser, kochend');
+  await tab(page, 'Schritte');
   await expect(page.locator('.steps li:visible').nth(3)).toContainText('12 Min.');
+  await tab(page, 'Zutaten');
   await page.locator('.portions label').first().click();
   await page.locator('.variant label').first().click();
   await expect(water).toHaveText('400 ml Wasser + 1 TL Gemüsebrühe-Pulver');
@@ -486,6 +567,7 @@ test('Gemeinsame Einkaufsliste aus mehreren Rezepten', async ({ page }) => {
   await page.locator('.card:visible a').click();
   const sheet = page.getByRole('dialog');
   await sheet.locator('.portions label').last().click();
+  await tab(page, 'Einkaufen');
   await sheet.locator('.collect').click();
   await expect(sheet.locator('.collect')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('.close').click();
@@ -607,6 +689,7 @@ test.describe('Startseite', () => {
     const box = await sheet.locator('.leaf').boundingBox();
     expect(box.x + box.width - (x.x + x.width), 'Abstand rechts').toBeLessThan(30);
     expect(x.y - box.y, 'Abstand oben').toBeLessThan(30);
+    await tab(page, 'Einkaufen');
     await sheet.locator('.checks input').first().check();
     await sheet.locator('.close').click(); // auch nach dem Scrollen erreichbar
     await expect(sheet).toBeHidden();
@@ -637,6 +720,7 @@ for (const slug of slugs) {
     await expect(page.locator('.choices'), 'Gesamtzeit').toContainText(/\d+ Min\./);
     if (/Schnell-Variante ca/.test(readFileSync(new URL(`${slug}.md`, folder), 'utf8'))) {
       await page.locator('.variant label').last().click();
+      await tab(page, 'Schritte');
       expect(await page.locator('.steps .v-fast li:visible').count(), 'Schritte der Schnell-Variante').toBeGreaterThan(0);
     }
     await expectFits(page);
@@ -702,10 +786,12 @@ test('Einkaufsliste merkt sich Haken, kopiert den Rest und lässt sich leeren', 
   const boxes = page.locator('.checks input');
   const total = await boxes.count();
   const first = await page.locator('.checks span').first().textContent();
+  await tab(page, 'Einkaufen');
   await boxes.first().check();
   await page.reload();
   await expect(boxes.first()).toBeChecked();
 
+  await tab(page, 'Einkaufen');
   await page.getByRole('button', { name: 'Offene Sachen kopieren' }).click();
   await expect(page.locator('.said')).toHaveText(`${total - 1} Sachen kopiert`);
   const copied = (await page.evaluate(() => window.copied)).split('\n');

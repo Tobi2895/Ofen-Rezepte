@@ -331,6 +331,31 @@ option { color: #000; background: #fff; }
 .options small { font-size: 0.9375rem; color: var(--leise); }
 .options .tip { color: var(--akzent); }
 
+/* Schon gekocht? */
+.stars { gap: 0.1rem; margin: 0; }
+.stars legend { margin-bottom: 0.2rem; }
+fieldset.stars label > span { width: 2.9rem; height: 2.9rem; padding: 0; place-content: center; border: 0; border-radius: 50%; background: none; }
+.stars svg { width: 2rem; fill: none; stroke: var(--leise); stroke-width: 1.8; stroke-linejoin: round; transition: scale 0.3s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.stars label:has(input:checked) svg, .stars label:has(~ label input:checked) svg { fill: var(--akzent); stroke: var(--akzent); }
+.stars label:has(input:checked) svg { scale: 1.15; }
+.remark { display: grid; gap: 0.4rem; margin-top: 0.9rem; font-weight: 600; }
+textarea { width: 100%; font: inherit; font-weight: 400; color: inherit; padding: 0.75rem 1rem; border-radius: 1.1rem; border: 1px solid var(--rand); background: var(--feld); resize: vertical; }
+textarea::placeholder { color: var(--leise); opacity: 1; }
+.done { width: 100%; margin-top: 0.9rem; padding: 0.8rem 1rem; font-weight: 600; border: 0; border-radius: 1.1rem; background: var(--akzent); color: var(--auf-akzent); }
+.noted:not(:empty), .told:not(:empty) { margin-top: 0.7rem; }
+.past:not(:empty) { margin-top: 1rem; }
+.past li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding-block: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.past span { min-width: 0; overflow-wrap: anywhere; }
+.past small { display: block; font-size: 0.9375rem; line-height: 1.35; color: var(--leise); }
+.send .actions { margin-top: 0.8rem; }
+.was { margin-top: 0.2rem; font-size: 0.9375rem; color: var(--leise); }
+.log { margin-top: 2.5rem; padding: 1.5rem; border-radius: 2rem; }
+.log .hint { margin-top: 0.4rem; color: var(--leise); }
+.log .actions { margin-top: 1rem; }
+
+/* Umschalter unten im Rezept, nur am Handy */
+.tabs { display: none; }
+
 /* Gemeinsame Einkaufsliste */
 .list h1 { font-size: clamp(2.4rem, 7vw, 4.5rem); font-weight: 800; letter-spacing: -0.03em; padding-block: 1.75rem; }
 .hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -542,7 +567,33 @@ html:has(dialog[open]) { overflow: hidden; }
   .grid { gap: 1.9rem; }
 }
 
-/* Am Handy: Zutaten, Schritte, Tipps, dann Einkaufsliste */
+@media screen and (max-width: 51.99rem) {
+  .tabs {
+    position: sticky;
+    bottom: max(0.8rem, env(safe-area-inset-bottom));
+    z-index: 3;
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 1.25rem;
+    padding: 0.3rem;
+    border-radius: 99px;
+    border: 1px solid var(--rand);
+    background: var(--glas-leiste);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+    box-shadow: 0 10px 30px -8px var(--schatten);
+  }
+  .tabs button { flex: 1; min-width: 0; height: 2.75rem; padding: 0; font-weight: 600; border: 0; border-radius: 99px; background: none; transition: background 0.25s, color 0.25s; }
+  .tabs [aria-pressed='true'] { background: var(--akzent); color: var(--auf-akzent); }
+  [data-tab='zutaten'] :is(.steps, .cooked, .notes, .shop, .rest),
+  [data-tab='schritte'] :is(.ingredients, .facts, .shop, .rest),
+  [data-tab='einkaufen'] :is(.ingredients, .facts, .steps, .cooked, .notes) { display: none; }
+  /* Platz genug, damit auch ein kurzer Abschnitt nach oben rutschen kann */
+  [data-tab] .cols { min-height: calc(100svh - 11rem); align-content: start; scroll-margin-top: 5.5rem; }
+  .leaf [data-tab] .cols { scroll-margin-top: 4.6rem; }
+}
+
+/* Am Handy: Reihenfolge innerhalb eines Abschnitts */
 @media (max-width: 51.99rem) {
   .col { display: contents; }
   .shop { order: 1; }
@@ -592,6 +643,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .cols section { animation: auftauchen 0.6s calc(0.25s + var(--spaeter, 0s)) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
   .cols .steps { animation-delay: calc(0.33s + var(--spaeter, 0s)); }
   .cols .notes, .cols .shop { animation-delay: calc(0.41s + var(--spaeter, 0s)); }
+  .tabbed .cols section { animation-duration: 0.4s; animation-delay: 0s; }
   /* Karte unter dem Stapel: Form noch leer, Zutaten und Text warten, bis wirklich geblättert wird */
   .leaf.still .drop, .leaf.still section { animation-play-state: paused; }
   @keyframes auftauchen { from { opacity: 0; transform: translateY(2.5rem); } }
@@ -617,7 +669,7 @@ html:has(dialog[open]) { overflow: hidden; }
 @media print {
   :root { --text: #000; --leise: #333; --akzent: #000; }
   body { background: none; padding: 0; }
-  body::before, .bar, .dish, .actions { display: none; }
+  body::before, .bar, .dish, .actions, .cooked, .bake { display: none; }
   .glass { background: none; border: 0; box-shadow: none; }
   .cols section { animation: none; }
 }

@@ -1,3 +1,5 @@
+import { taste } from './logik.js';
+
 // Dunkelmodus an und aus, bleibt auf diesem Gerät gespeichert
 const root = document.documentElement;
 const mode = document.querySelector('.mode');
@@ -51,7 +53,54 @@ const store = {
     return [...planned, ...Object.entries(store.list()).filter(([slug]) => !planned.some((e) => e.slug === slug)).map(([slug, p]) => ({ slug, p }))];
   },
 };
-window.planung = { store, DAYS };
+// Was schon gekocht wurde: { rezept: [{ d: Datum, t: Titel, s: Sterne, n: Notiz, p: Portionen, fast, sent: schon kopiert }] }
+const cookbook = {
+  all: () => store.read('gekocht', {}),
+  of: (slug) => cookbook.all()[slug] ?? [],
+  set(slug, log) {
+    const all = cookbook.all();
+    if (log.length) all[slug] = log; else delete all[slug];
+    store.write('gekocht', all);
+    showLog();
+  },
+};
+const day = (d) => `${Number(d.slice(8))}.${Number(d.slice(5, 7))}.`;
+const showLog = () => {
+  const all = cookbook.all();
+  const flat = Object.values(all).flat();
+  const fresh = flat.filter((e) => !e.sent).length;
+  for (const b of document.querySelectorAll('.report')) {
+    b.textContent = fresh ? `${fresh} neue ${fresh === 1 ? 'Rückmeldung' : 'Rückmeldungen'} kopieren` : 'Alle nochmal kopieren';
+    b.closest('.log, .send').hidden = !flat.length;
+  }
+  for (const c of document.querySelectorAll('.card')) {
+    const log = all[decodeURIComponent(c.querySelector('a').pathname.split('/').pop().replace('.html', ''))];
+    const was = c.querySelector('.was');
+    was.hidden = !log;
+    if (!log) continue;
+    const stars = log.findLast((e) => e.s)?.s;
+    was.textContent = `${stars ? `★ ${stars} von 5, zuletzt` : 'Zuletzt'} am ${day(log.map((e) => e.d).sort().at(-1))}`;
+  }
+};
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('.report');
+  if (!b) return;
+  const all = cookbook.all();
+  const flat = Object.values(all).flat();
+  const some = flat.some((x) => !x.sent) ? flat.filter((x) => !x.sent) : flat;
+  const told = b.parentElement.nextElementSibling;
+  const lines = some.sort((x, y) => x.d.localeCompare(y.d)).map((x) => `- ${x.t} (${day(x.d)}${x.d.slice(0, 4)}, ${x.p} Portionen${x.fast ? ', Schnell-Variante' : ''}): ${[x.s && `${x.s} von 5 Sternen`, x.n].filter(Boolean).join('. ') || 'gekocht, ohne Anmerkung'}`);
+  try {
+    await navigator.clipboard.writeText(`Rückmeldungen zu den Ofen-Rezepten:\n${lines.join('\n')}`);
+  } catch { told.textContent = 'Kopieren geht in diesem Browser nicht.'; return; }
+  for (const x of some) x.sent = true;
+  store.write('gekocht', all);
+  showLog();
+  told.textContent = `${some.length} kopiert. Jetzt in den Chat einfügen.`;
+});
+for (const e of ['storage', 'pageshow']) addEventListener(e, showLog);
+
+window.planung = { store, DAYS, cookbook };
 const badge = () => {
   const n = store.entries().length;
   const b = document.querySelector('.cart b');
@@ -103,7 +152,10 @@ if (finder) {
   let last;
   lucky.addEventListener('click', () => {
     const open = cards.filter((c) => !c.hidden);
-    const pick = open.length > 1 ? open.filter((c) => c !== last) : open; // nicht zweimal dasselbe
+    const slug = (c) => decodeURIComponent(c.querySelector('a').pathname.split('/').pop().replace('.html', ''));
+    const good = open.filter((c) => taste(cookbook.of(slug(c))) < 0.8); // nicht gerade erst gekocht oder schlecht bewertet
+    const from = good.length > 1 ? good : open;
+    const pick = from.length > 1 ? from.filter((c) => c !== last) : from; // nicht zweimal dasselbe
     last = pick[Math.floor(Math.random() * pick.length)];
     last.querySelector('a').click();
   });
@@ -152,6 +204,60 @@ const setupBake = (main) => {
     oven.set({ slug: main.dataset.slug, start: Date.now(), stops, from: from + (more ? 5 : 0), to: to + (more ? 10 : 0) });
   });
   box.querySelector('.stop').addEventListener('click', () => oven.set());
+};
+// Am Handy zeigt die Leiste unten immer nur einen Abschnitt, am PC stehen alle nebeneinander
+const setupTabs = (main) => {
+  const tabs = main?.querySelector('.tabs');
+  if (!tabs) return;
+  const go = (to) => {
+    main.dataset.tab = to;
+    for (const b of tabs.children) b.setAttribute('aria-pressed', b.dataset.to === to);
+  };
+  go(oven.get()?.slug === main.dataset.slug ? 'schritte' : 'zutaten'); // beim Backen zählen die Schritte
+  tabs.addEventListener('click', (e) => {
+    const to = e.target.closest('button')?.dataset.to;
+    if (!to) return;
+    main.classList.add('tabbed');
+    go(to);
+    main.querySelector('.cols').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+};
+
+// „Schon gekocht?“: Sterne und Notiz, bleibt auf diesem Gerät
+const setupCooked = (main) => {
+  const box = main?.querySelector('.cooked');
+  if (!box) return;
+  const { slug } = main.dataset;
+  const form = box.querySelector('form');
+  const draft = `entwurf:${slug}`; // Angefangenes übersteht Blättern und Neuladen
+  try { form.n.value = sessionStorage.getItem(draft) ?? ''; } catch {}
+  form.n.addEventListener('input', () => { try { sessionStorage.setItem(draft, form.n.value); } catch {} });
+  const show = () => {
+    const log = cookbook.of(slug);
+    box.querySelector('.past').replaceChildren(...log.map((e, i) => {
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = `${day(e.d)}${e.d.slice(0, 4)}${e.s ? `, ★ ${e.s} von 5` : ''}${e.fast ? ', Schnell-Variante' : ''}`;
+      if (e.n) text.append(Object.assign(document.createElement('small'), { textContent: e.n }));
+      const x = Object.assign(document.createElement('button'), { type: 'button', className: 'out', textContent: '×', ariaLabel: `Eintrag vom ${day(e.d)} löschen` });
+      x.addEventListener('click', () => { cookbook.set(slug, cookbook.of(slug).filter((_, k) => k !== i)); box.querySelector('.noted').textContent = 'Eintrag gelöscht'; show(); });
+      li.append(text, x);
+      return li;
+    }).reverse());
+    showLog();
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const now = new Date();
+    const d = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    cookbook.set(slug, [...cookbook.of(slug), { d, t: main.querySelector('h1').textContent, s: Number(form.s.value) || undefined, n: form.n.value.trim() || undefined,
+      p: Number(main.querySelector('.portions').p.value), fast: main.dataset.mode === 'fast' || undefined }]);
+    form.reset();
+    try { sessionStorage.removeItem(draft); } catch {}
+    box.querySelector('.noted').textContent = 'Gespeichert';
+    show();
+  });
+  show();
 };
 setInterval(heat, 1000);
 for (const e of ['storage', 'pageshow']) addEventListener(e, heat);
@@ -249,6 +355,9 @@ const setupShop = (main) => {
 setupShop(document.querySelector('main[data-slug]'));
 setupChoices(document.querySelector('main[data-slug]'));
 setupBake(document.querySelector('main[data-slug]'));
+setupTabs(document.querySelector('main[data-slug]'));
+setupCooked(document.querySelector('main[data-slug]'));
+showLog();
 
 // Rezept legt sich als Blatt über die Liste. Die Adresse ändert sich mit, damit Zurück und Teilen funktionieren.
 const sheet = document.querySelector('.sheet');
@@ -298,8 +407,10 @@ if (sheet) {
     setupShop(main); // vor den Portionen, damit die Haken am Originaltext hängen
     setupChoices(main);
     setupBake(main);
+    setupTabs(main);
     const scroll = el.querySelector('.scroll');
     scroll.replaceChildren(main);
+    setupCooked(main);
     scroll.scrollTop = 0;
     heat();
   };
@@ -432,7 +543,7 @@ if (sheet) {
     if (!sliding) turn(1, 0, undefined, link);
   });
   sheet.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('select, input')) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('select, input, textarea')) return;
     if (e.key === 'ArrowLeft') step(-1);
     if (e.key === 'ArrowRight') step(1);
   });
@@ -451,7 +562,7 @@ if (sheet) {
     if (drag.el) drag.el.style.transform = below(drag.dx);
   };
   sheet.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || !e.isPrimary || sliding || !current || e.target.closest('.close')) return;
+    if (e.pointerType === 'mouse' || !e.isPrimary || sliding || !current || e.target.closest('.close, textarea')) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
   });
   sheet.addEventListener('pointermove', (e) => {
@@ -491,7 +602,7 @@ if (sheet) {
   const pulled = (y) => `translateY(${y}px) scale(${1 - Math.min(y, 600) / 4000})`;
   sheet.addEventListener('touchstart', (e) => {
     pull = undefined;
-    if (e.touches.length > 1 || sliding || !current || e.target.closest('.close, select') || leaf.querySelector('.scroll').scrollTop > 0) return;
+    if (e.touches.length > 1 || sliding || !current || e.target.closest('.close, select, textarea') || leaf.querySelector('.scroll').scrollTop > 0) return;
     pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dy: 0 };
   }, { passive: true });
   sheet.addEventListener('touchmove', (e) => {

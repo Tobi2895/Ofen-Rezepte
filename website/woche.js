@@ -1,8 +1,8 @@
 // Seite „Wochenplan“: ein Rezept pro Tag, die Einkaufsliste rechnet automatisch mit
-import { arrange, fillWeek, freshRests, leftovers, usesFor } from './logik.js';
+import { arrange, fillWeek, freshRests, leftovers, taste, usesFor } from './logik.js';
 import { costText } from './naehrwerte.js';
 
-const { store, DAYS } = window.planung;
+const { store, DAYS, cookbook } = window.planung;
 const recipes = JSON.parse(document.getElementById('daten').textContent);
 const bySlug = new Map(recipes.map((r) => [r.slug, r]));
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -90,7 +90,7 @@ $('.auto').addEventListener('click', () => {
   // Beim Neumischen soll wirklich etwas anderes kommen, soweit genug Rezepte da sind
   const mixed = old.filter((s) => fits.some((r) => r.slug === s)).sort(() => Math.random() - 0.5);
   const skip = mixed.slice(0, Math.max(0, fits.length - days.length));
-  const picked = fillWeek(fits, others.map(cook), days.length, skip);
+  const picked = fillWeek(fits, others.map(cook), days.length, skip, Math.random, (r) => taste(cookbook.of(r.slug)));
   const all = Object.keys(DAYS);
   const found = arrange(all.map((d) => bySlug.get(plan[d]?.slug)), days.map((d) => all.indexOf(d)), picked);
   if (again) auto = {};

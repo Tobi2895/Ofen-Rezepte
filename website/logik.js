@@ -216,6 +216,15 @@ export const kind = (r) => KINDS.findIndex((re) => names(r).some((n) => re.test(
 const BASES = [/tomaten/i, /sahne/i, /kokosmilch/i];
 const alike = (a, b) => (kind(a) >= 0 && kind(a) === kind(b) ? 1 : 0) + (BASES.some((re) => [a, b].every((r) => names(r).some((n) => re.test(n)))) ? 0.2 : 0);
 
+/** Wie sehr ein Rezept gerade zurückstehen soll: negativ = beliebt, ab 0.8 = lieber nicht. log: [{ d: '2026-12-28', s: Sterne }] */
+export function taste(log = [], now = new Date()) {
+  if (!log.length) return 0;
+  const stars = log.findLast((e) => e.s)?.s;
+  const last = log.map((e) => e.d).sort().at(-1);
+  const days = Math.max(0, (now - new Date(`${last}T12:00`)) / 864e5);
+  return ({ 1: 2, 2: 0.9, 3: 0, 4: -0.3, 5: -0.6 }[stars] ?? 0) + 2 * Math.max(0, 1 - days / 21);
+}
+
 /** Verteilt Rezepte so auf die freien Plätze (slots) der Woche, dass Ähnliches nicht nebeneinander liegt */
 export function arrange(week, slots, found) {
   const near = new Map(found.map((a) => [a, new Map([...found, ...week.filter(Boolean)].map((b) => [b, alike(a, b)]))]));
@@ -238,9 +247,9 @@ export function arrange(week, slots, found) {
 }
 
 /** Sucht count verschiedene Rezepte, die zusammen mit den festen möglichst wenig übrig lassen. Der Zufall sorgt für Abwechslung. */
-export function fillWeek(recipes, fixed, count, without = [], random = Math.random) {
+export function fillWeek(recipes, fixed, count, without = [], random = Math.random, bias = () => 0) {
   const as = (r) => ({ items: r.items, factor: 1, title: r.title });
-  const mood = new Map(recipes.map((r) => [r, random() * 0.8])); // Laune des Tages, sonst kämen immer dieselben
+  const mood = new Map(recipes.map((r) => [r, random() * 0.8 + bias(r)])); // Laune des Tages, sonst kämen immer dieselben
   // Kommt eine Sorte öfter als jeden zweiten Tag, liegt sie zwangsläufig nebeneinander
   const crowd = (set) => {
     const sorts = [...fixed, ...set].map(kind).filter((k) => k >= 0);

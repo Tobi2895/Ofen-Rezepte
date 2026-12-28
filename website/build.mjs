@@ -112,7 +112,7 @@ addEventListener('pagereveal', (e) => {
 })();`;
 
 // Neuer Inhalt, neue Adresse: So mischt der Browser nie eine neue Seite mit altem Design aus dem Zwischenspeicher
-const MODULES = ['naehrwerte.js', 'liste.js', 'woche.js']; // laden logik.js und naehrwerte.js nach, deshalb zählen die bei der Version mit
+const MODULES = ['naehrwerte.js', 'app.js', 'liste.js', 'woche.js']; // laden logik.js und naehrwerte.js nach, deshalb zählen die bei der Version mit
 const versioned = (f) => `${f}?v=${createHash('sha256').update([f, ...(MODULES.includes(f) ? ['logik.js', 'naehrwerte.js'] : [])].map((x) => readFileSync(join(here, x), 'utf8')).join('')).digest('hex').slice(0, 10)}`;
 
 const page = ({ title, root, body, cls, left, extra = '' }) => `<!doctype html>
@@ -127,7 +127,7 @@ const page = ({ title, root, body, cls, left, extra = '' }) => `<!doctype html>
 <link rel="expect" href="#ende" blocking="render">
 <script>${early}</script>
 <link rel="stylesheet" href="${root}${versioned('style.css')}">
-<script src="${root}${versioned('app.js')}" defer></script>${extra}
+<script type="module" src="${root}${versioned('app.js')}"></script>${extra}
 </head>
 <body class="${cls}">
 <nav class="bar glass">${left}
@@ -149,9 +149,10 @@ const times = (r) => {
 const card = (r) => `<li class="card" data-time="${r.fast ?? r.time ?? 999}" data-search="${esc(plain([r.title, ...r.tags, ...r.ingredients].join(' ')).toLowerCase())}">
 <a href="rezept/${encodeURIComponent(r.slug)}.html">
 ${dish(r)}
-<div class="label"><h2>${esc(r.title)}</h2>${times(r)}<p class="hits" hidden></p></div>
+<div class="label"><h2>${esc(r.title)}</h2>${times(r)}<p class="hits" hidden></p><p class="was" hidden></p></div>
 </a></li>`;
 
+const report = '<div class="actions"><button type="button" class="report"></button></div><p class="told" role="status"></p>';
 const index = (all) => page({
   title: 'Ofen-Rezepte', root: '', cls: 'home', left: '<span class="brand">Ofen-Rezepte</span>',
   body: `<header class="hero">
@@ -173,6 +174,7 @@ const index = (all) => page({
 ${all.map(card).join('\n')}
 </ul>
 <p class="empty glass" hidden>Kein Rezept passt dazu. Such nach einer anderen Zutat oder wähle mehr Zeit.</p>
+<section class="glass log" hidden><h2>Deine Rückmeldungen</h2><p class="hint">Kopieren und in den Chat einfügen, dann werden die Rezepte besser.</p>${report}</section>
 </main>
 <dialog class="sheet"><article class="leaf"><button type="button" class="close" aria-label="Rezept schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="scroll"></div></article><button type="button" class="step prev" aria-label="Voriges Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="step next" aria-label="Nächstes Rezept"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><p class="now" role="status"></p></dialog>`,
 });
@@ -247,12 +249,20 @@ ${checklist(r)}
 ${stepList(r.steps, r.fastSteps.length ? 'v-norm' : '')}
 ${r.fastSteps.length ? `${stepList(r.fastSteps, 'v-fast')}
 <div class="v-fast hint">${r.fastNotes.join('')}</div>` : ''}</section>
+<section class="glass cooked"><h2>Schon gekocht?</h2>
+<form><fieldset class="stars"><legend>Wie war’s?</legend>
+${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="s" value="${n}" aria-label="${n} ${n === 1 ? 'Stern' : 'Sterne'}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z"/></svg></span></label>`).join('\n')}</fieldset>
+<label class="remark">Was soll anders werden?<textarea name="n" rows="2" maxlength="500" placeholder="z. B. 5 Min. länger, Soße zu dünn"></textarea></label>
+<button type="submit" class="done">Als gekocht speichern</button><p class="noted" role="status"></p></form>
+<ul class="past"></ul>
+<div class="send" hidden>${report}</div></section>
 ${r.notes.length ? `<section class="glass notes"><h2>Tipps und Varianten</h2>
 <p class="bigger" hidden>Mengen in den Tipps gelten für 2 Portionen.</p>
 ${r.notes.join('\n')}
 </section>` : ''}
 ${restBlock(r)}${factBlock(r)}</div>
 </div>
+<nav class="tabs" aria-label="Abschnitte">${[['zutaten', 'Zutaten'], ['schritte', 'Schritte'], ['einkaufen', 'Einkaufen']].map(([k, name]) => `<button type="button" data-to="${k}" aria-pressed="false">${name}</button>`).join('')}</nav>
 </main>`,
 });
 
@@ -331,6 +341,6 @@ writeFileSync(join(out, 'woche.html'), week(recipes));
 mkdirSync(join(out, 'form'));
 for (const [name, svg] of pictures) writeFileSync(join(out, 'form', name), svg);
 for (const f of MODULES) writeFileSync(join(out, f), readFileSync(join(here, f), 'utf8').replace("'./logik.js'", `'./${versioned('logik.js')}'`).replace("'./naehrwerte.js'", `'./${versioned('naehrwerte.js')}'`));
-for (const f of ['style.css', 'app.js', 'logik.js']) copyFileSync(join(here, f), join(out, f));
+for (const f of ['style.css', 'logik.js']) copyFileSync(join(here, f), join(out, f));
 copyFileSync(join(here, 'node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), join(out, 'gabarito.woff2'));
 console.log(`${recipes.length} Rezepte gebaut`);

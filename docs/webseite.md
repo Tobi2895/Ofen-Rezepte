@@ -33,6 +33,8 @@ Schlägt ein Test fehl, liegt unter Actions beim Lauf ein Testbericht mit Screen
 
 - **Suche „Was hast du da?“:** mehrere Zutaten mit Komma, die meisten Treffer zuerst. Dazu Zeitfilter und „Überrasch mich“.
 - **Rezept-Karte:** öffnet sich über der Liste. Blättern mit Wischen, Pfeilen oder Pfeiltasten (auch dabei fallen die Zutaten in die Form), schließen mit X, Zurück, Escape oder am Handy durch Wegwischen nach unten (nur ganz oben im Rezept). Der Hintergrund schimmert in der Soßenfarbe (`SAUCE` in `form.mjs`). Jedes Rezept hat eine eigene Adresse zum Teilen.
+- **Leiste im Rezept (nur Handy):** schaltet unten zwischen Zutaten, Schritten und Einkaufen um. Am PC stehen alle Abschnitte nebeneinander.
+- **Schon gekocht?:** Sterne und Notiz im Abschnitt „Schritte“. Ein Knopf kopiert neue Rückmeldungen als Text für den Chat. Bewertung und Datum fließen in Wochenvorschläge und „Überrasch mich“ ein (`taste` in `logik.js`).
 - **Portionen und Schnell-Variante:** stellen Zutaten, Schritte und Einkaufsliste um.
 - **Gemeinsame Einkaufsliste:** zählt Rezepte zusammen, rundet auf ganze Packungen auf und sortiert nach Regalen.
 - **Wochenplan:** ein Rezept pro Tag. Geplante Rezepte stehen automatisch auf der Einkaufsliste.
@@ -53,6 +55,7 @@ Nur im Browser des jeweiligen Geräts (`localStorage`). iPhone und PC haben getr
 | `auswahl-haken` | abgehakte Posten der gemeinsamen Liste |
 | `wochenplan` | Rezept und Portionen je Wochentag |
 | `wochen-wunsch` | gewählte Tage, Höchstdauer und vorgeschlagene Tage |
+| `gekocht` | je Rezept: Datum, Sterne, Notiz, Portionen, schon kopiert oder nicht |
 | `backen` | laufende Backzeit: Rezept, Start, Handgriffe, Ende |
 | `einkauf:<rezept>` | Haken in der Einkaufsliste eines Rezepts |
 
