@@ -1,5 +1,6 @@
 // Seite „Einkaufsliste“: ausgewählte und geplante Rezepte, zusammengezählt und nach Regalen sortiert
 import { leftovers, merge, usesFor } from './logik.js';
+import { costText } from './naehrwerte.js';
 
 const { store, DAYS } = window.planung;
 const recipes = JSON.parse(document.getElementById('daten').textContent);
@@ -49,7 +50,7 @@ function show() {
 
 function showList() {
   const on = entries();
-  const chosen = on.map((e) => ({ items: bySlug.get(e.slug).items, factor: e.p / 2, title: bySlug.get(e.slug).title }));
+  const chosen = on.map((e) => ({ items: bySlug.get(e.slug).items, factor: e.p / 2, title: bySlug.get(e.slug).title, euro: bySlug.get(e.slug).euro }));
   const items = merge(chosen);
   const done = ticks();
   const row = (i) => {
@@ -68,6 +69,11 @@ function showList() {
     el('h3', { textContent: s }), el('ul', { className: 'checks' }, ...goods.filter((i) => i.shelf === s).map(row))]));
   $('.basics').replaceChildren(...items.filter((i) => i.basic).map(row));
   $('.result').hidden = !on.length;
+  if (on.length) {
+    const { paid, note } = costText(chosen);
+    $('.cost b').textContent = `Zusammen ${paid}`;
+    $('.cost .hint').textContent = note;
+  }
 
   const rests = leftovers(chosen).map((l) => [l, usesFor(l, recipes, on.map((e) => e.slug)).slice(0, 3)]).filter(([, u]) => u.length);
   $('.rest').hidden = !rests.length;

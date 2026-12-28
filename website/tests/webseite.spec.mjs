@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { facts } from '../naehrwerte.js';
-import { bakeTimes, buyScaled, fillWeek, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
+import { checkout, facts } from '../naehrwerte.js';
+import { arrange, bakeTimes, buyScaled, fillWeek, kind, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
 const folder = new URL('../../rezepte/', import.meta.url);
@@ -284,6 +284,66 @@ test('Freie Tage füllen lässt Gewähltes stehen und mischt neu', async ({ page
   await page.getByRole('button', { name: 'Woche leeren' }).click();
   await expect(page.locator('.day.free')).toHaveCount(7);
   await expectFits(page);
+});
+
+test('Wochenvorschlag hält sich an Tage, Zeit und Abwechslung', async ({ page }) => {
+  await page.goto('woche.html');
+  await page.locator('.wdays label').nth(5).click();
+  await page.locator('.wdays label').nth(6).click();
+  await page.locator('.wtime label').nth(2).click(); // 35 Min.
+  await page.getByRole('button', { name: 'Freie Tage füllen' }).click();
+  for (let i = 0; i < 4; i++) {
+    await expect(page.locator('.day.free')).toHaveCount(2);
+    const { data, plan } = await page.evaluate(() => ({ data: JSON.parse(document.getElementById('daten').textContent), plan: JSON.parse(localStorage.getItem('wochenplan')) }));
+    expect(Object.keys(plan).sort()).toEqual(['di', 'do', 'fr', 'mi', 'mo']);
+    const week = ['mo', 'di', 'mi', 'do', 'fr'].map((d) => data.find((r) => r.slug === plan[d].slug));
+    for (const r of week) expect(r.quick, r.slug).toBeLessThanOrEqual(35);
+    week.slice(1).forEach((r, n) => expect(kind(r), `${week[n].slug} vor ${r.slug}`).not.toBe(kind(week[n])));
+    await page.getByRole('button', { name: 'Andere Vorschläge' }).click();
+  }
+  await page.reload(); // Wünsche und Vorschläge bleiben gemerkt
+  await expect(page.getByRole('button', { name: 'Andere Vorschläge' })).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: 'Samstag' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Woche leeren' }).click();
+  for (const d of [5, 6]) await page.locator('.wdays label').nth(d).click();
+  await page.locator('.wtime label').nth(1).click(); // für 7 Tage gibt es nicht genug schnelle Rezepte
+  await page.getByRole('button', { name: 'Freie Tage füllen' }).click();
+  await expect(page.locator('.fill .said')).toContainText(/frei\. Erlaube mehr Zeit/);
+  await expectFits(page);
+  await accessible(page);
+});
+
+test('Ähnliches wird auseinandergezogen, auch neben festen Tagen', () => {
+  const r = (slug, name) => ({ slug, items: [{ name }] });
+  const [a, b, c, d] = [r('a', 'Penne'), r('b', 'Fusilli'), r('c', 'Couscous'), r('d', 'Linguine')];
+  expect(arrange([undefined, undefined, undefined], [0, 1, 2], [a, b, c])[1]).toBe(c);
+  expect(arrange([d, undefined, undefined], [1, 2], [a, c])).toEqual([c, a]);
+  expect(arrange([undefined, undefined, d], [0, 1], [c, a])).toEqual([a, c]);
+});
+
+test('Kosten rechnen mit ganzen Packungen', async ({ page }) => {
+  const item = (line, need) => shopItems([{ title: '', items: [line] }], [need]);
+  const pay = (line, need, factor = 1) => Math.round(checkout([{ items: item(line, need), factor, title: '' }]) * 100) / 100;
+  expect(pay('Penne, 500 g', '250 g Penne (½ Packung)')).toBe(0.8);
+  expect(pay('Penne, 500 g', '250 g Penne (½ Packung)', 2)).toBe(0.8);
+  expect(pay('Feta, 200 g', '200 g Feta (1 Packung)', 1.5)).toBe(3.4);
+  expect(pay('Kidneybohnen, 1 Dose', '1 Dose Kidneybohnen (400 g), abgespült')).toBe(0.7);
+  expect(pay('TK-Brokkoli, 1 Packung', '300 g TK-Brokkoli')).toBeCloseTo(2.48, 1);
+  expect(pay('Optional: Zitrone, 1 Stück', 'Optional: ½ Zitrone')).toBe(0);
+  await page.goto('woche.html');
+  await expect(page.locator('.cost')).toBeHidden();
+  await page.getByRole('button', { name: 'Freie Tage füllen' }).click();
+  const euro = async () => Number((await page.locator('.cost b').textContent()).match(/\d+/)[0]);
+  const two = await euro();
+  expect(two).toBeGreaterThan(15);
+  expect(two).toBeLessThan(80);
+  for (let i = 0; i < 7; i++) await page.locator('.day').nth(i).locator('.portions label').last().click();
+  expect(await euro()).toBeGreaterThan(two);
+  const sum = await page.locator('.cost b').textContent();
+  await page.getByRole('link', { name: 'Zur Einkaufsliste' }).click();
+  await expect(page.locator('.result .cost')).toContainText(`Zusammen ${sum}`);
+  await expectFits(page);
+  await accessible(page);
 });
 
 test('Wochenvorschlag bevorzugt Rezepte, die Packungen aufbrauchen', () => {

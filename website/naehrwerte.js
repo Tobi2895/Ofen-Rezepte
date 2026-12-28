@@ -1,7 +1,7 @@
 // Schätzt Nährwerte und Preis. Typische Werte pro 100 g, wie sie auf Packungen stehen.
 // Preise in Euro pro 100 g, ausgerichtet an Eigenmarken (Stand Dezember 2026).
 // Reihenfolge zählt: Der erste Treffer gewinnt. Letzte Spalte: Gramm je Einheit.
-import { amounts } from './logik.js';
+import { amounts, combine } from './logik.js';
 
 //  Suchmuster                          kcal  Eiw.  KH    Fett  Euro  Gramm je Einheit
 const FOOD = [
@@ -48,7 +48,7 @@ const FOOD = [
   [/frühlingszwiebel/,                   32,  2,    5,    0.3,  0.70, { Bund: 120 }],
   [/zwiebel/,                            35,  1.2,  6,    0.2,  0.15, { Stück: 100 }],
   [/apfel/,                              52,  0.3,  12,   0.2,  0.30, { Stück: 160 }],
-  [/knoblauchzehe/,                      140, 6,    28,   0.1,  1.00, { Knoblauchzehe: 4 }],
+  [/knoblauch(zehe|$)/,                      140, 6,    28,   0.1,  1.00, { Knoblauchzehe: 4 }],
   [/hoisin/,                             220, 2,    50,   1.5,  1.60, { EL: 18 }],
   [/sesamöl/,                            900, 0,    0,    100,  3.00, { TL: 5, EL: 14 }],
   [/öl\b/,                               890, 0,    0,    100,  0.80, { TL: 5, EL: 12 }],
@@ -72,7 +72,8 @@ export function facts(ingredients, portions = 2) {
       if (!food) { if (!IGNORE.test(text)) unknown.push(text); continue; }
       const found = amounts(text.split(' oder ')[0]);
       const unit = Object.keys(food[6] ?? {}).find((u) => found[u]);
-      const grams = found.g ?? found.ml ?? (unit && found[unit] * food[6][unit]);
+      // Bei Dosen zählt das Abtropfgewicht aus der Tabelle, nicht das Gewicht auf dem Etikett
+      const grams = (found.Dose && food[6]?.Dose && found.Dose * food[6].Dose) ?? found.g ?? found.ml ?? (unit && found[unit] * food[6][unit]);
       if (!grams) { unknown.push(text); continue; }
       ['kcal', 'protein', 'carbs', 'fat', 'euro'].forEach((k, i) => { sum[k] += (food[i + 1] * grams) / 100 / portions; });
     }
@@ -81,4 +82,28 @@ export function facts(ingredients, portions = 2) {
     kcal: Math.round(sum.kcal / 10) * 10, protein: Math.round(sum.protein), carbs: Math.round(sum.carbs), fat: Math.round(sum.fat),
     euro: Math.round(sum.euro * 10) / 10, unknown,
   };
+}
+
+// Gramm je Packung, wenn die Einkaufsliste nur „1 Packung“ sagt
+const PACKS = [[/^tk-zwiebeln/i, 250], [/^tk-pilze/i, 400], [/^tk-/i, 750], [/basmatireis/i, 1000], [/frischkäse/i, 200], [/^knoblauch/i, 50], [/^sesam/i, 100]];
+
+/** Was der Einkauf an der Kasse etwa kostet: ganze Packungen, ohne Vorräte und Optionales */
+export const checkout = (chosen) => combine(chosen).filter((i) => !i.basic && !i.optional).reduce((sum, { name, need = {}, pack }) => {
+  const food = FOOD.find(([re]) => re.test(name.toLowerCase()));
+  if (!food) return sum;
+  const usual = PACKS.find(([re]) => re.test(name))?.[1];
+  const { n, unit } = pack ?? { n: 1, unit: 'Packung' };
+  const each = /^(g|ml)$/.test(unit) ? 1 : food[6]?.[unit] ?? (need.g && need[unit] ? need.g / need[unit] : usual);
+  const eaten = need.g ?? need.ml ?? Object.entries(food[6] ?? {}).map(([u, g]) => need[u] * g).find(Boolean);
+  if (!each) return sum + ((eaten ?? 0) * food[5]) / 100;
+  const count = Math.max(1, Math.ceil((need[unit] ?? (eaten ?? 0) / each) / n - 0.01));
+  return sum + (count * n * each * food[5]) / 100;
+}, 0);
+
+/** Kosten als Text. chosen: { items, factor, title, euro (pro Portion) } */
+export function costText(chosen) {
+  const used = chosen.reduce((n, r) => n + r.euro * 2 * r.factor, 0);
+  const paid = Math.max(used, checkout(chosen));
+  const portions = chosen.reduce((n, r) => n + 2 * r.factor, 0);
+  return { paid: `ca. ${Math.round(paid)} €`, note: `Geschätzt für ganze Packungen, ohne Vorräte wie Öl und Gewürze. Davon verbraucht werden etwa ${Math.round(used)} €, das sind ${(used / portions).toFixed(2).replace('.', ',')} € pro Portion.` };
 }

@@ -288,8 +288,19 @@ option { color: #000; background: #fff; }
 
 /* Wochenplan */
 .days { display: grid; gap: 0.75rem; }
-.fill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; margin-bottom: 1.25rem; padding: 1rem 1rem 1rem 1.4rem; border-radius: 1.6rem; }
-.fill p:first-child { flex: 1 1 15rem; }
+.fill { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 2rem; margin-bottom: 1.25rem; padding: 1.2rem 1.4rem; border-radius: 1.6rem; }
+.fill fieldset { margin: 0; gap: 0.35rem; }
+.fill label > span { height: 2.75rem; min-width: 2.9rem; padding-inline: 0.8rem; justify-content: center; white-space: nowrap; }
+.fill .wdays label > span { padding-inline: 0; }
+.auto { margin-left: auto; }
+.auto:disabled { opacity: 0.45; cursor: default; }
+/* Geschätzte Kosten */
+.days + .cost { margin-top: 0.75rem; padding: 1.1rem 1.4rem; border-radius: 1.6rem; }
+.days + .cost h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: 1.3rem; font-weight: 700; }
+.cost b { color: var(--akzent); }
+.days + .cost p, .cost .hint { margin-top: 0.4rem; font-size: 0.9375rem; line-height: 1.4; color: var(--leise); }
+.result .cost { margin-top: -0.5rem; }
+.result .cost b { font-size: 1.25rem; }
 .fill .said { flex-basis: 100%; margin: 0; }
 .fill .said:empty { display: none; }
 .auto { font-weight: 600; padding: 0.75rem 1.2rem; border: 0; border-radius: 1.1rem; background: var(--akzent); color: var(--auf-akzent); }
@@ -461,6 +472,7 @@ html:has(dialog[open]) { overflow: hidden; }
   .mode span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   fieldset label { flex: 1; text-align: center; line-height: 1.15; }
   .card h2 { font-size: 1.2rem; }
+  .fill label > span { font-size: 0.9375rem; }
 }
 @media (min-width: 52rem) {
   .leaf { height: calc(100% - 5rem); inset: 0; margin: auto; border-bottom: 1px solid var(--rand); border-radius: 2.5rem; }
@@ -511,6 +523,9 @@ html:has(dialog[open]) { overflow: hidden; }
   .day.free .choose { grid-area: 1 / 3; }
   .auto { width: 100%; }
   .fill { padding: 1rem; }
+  .fill fieldset { width: 100%; flex-wrap: nowrap; }
+  .fill fieldset label { flex: 1; min-width: 0; text-align: center; }
+  .fill label > span { min-width: 0; padding-inline: 0; }
 
   /* Startseite kompakt: Das erste Rezept ist ohne Scrollen zu sehen */
   .hero { gap: 1rem; padding-block: 1.25rem 0.9rem; }

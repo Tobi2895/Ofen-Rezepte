@@ -36,7 +36,8 @@ Schlägt ein Test fehl, liegt unter Actions beim Lauf ein Testbericht mit Screen
 - **Portionen und Schnell-Variante:** stellen Zutaten, Schritte und Einkaufsliste um.
 - **Gemeinsame Einkaufsliste:** zählt Rezepte zusammen, rundet auf ganze Packungen auf und sortiert nach Regalen.
 - **Wochenplan:** ein Rezept pro Tag. Geplante Rezepte stehen automatisch auf der Einkaufsliste.
-- **Freie Tage füllen:** schlägt Rezepte vor, die zusammen wenig frische Reste lassen (`fillWeek` in `logik.js`). „Andere Vorschläge“ mischt neu, selbst Gewähltes bleibt.
+- **Freie Tage füllen:** schlägt Rezepte vor, die zusammen wenig frische Reste lassen (`fillWeek` in `logik.js`). Tage und Höchstdauer sind wählbar, die Schnell-Variante zählt mit. Ähnliche Gerichte liegen nicht nebeneinander (`KINDS` und `arrange` in `logik.js`). „Andere Vorschläge“ mischt neu, selbst Gewähltes bleibt.
+- **Kosten:** geschätzter Einkauf mit ganzen Packungen im Wochenplan und auf der Einkaufsliste (`costText` in `naehrwerte.js`). Fehlt die Packungsgröße, gelten die Annahmen in `PACKS`.
 - **Backen starten:** Restzeit bis zum nächsten Handgriff, der Rand glüht, die Form bräunt. Die Zeiten liest `bakeTimes` in `logik.js` aus den Schritten. Ab 3 Portionen 5–10 Min. länger. Klingelt nicht.
 - **Reste verwerten:** zeigt, was von Packungen übrig bleibt und welches Rezept es braucht.
 - **Nährwerte und Preis:** grobe Schätzung pro Portion.
@@ -51,6 +52,7 @@ Nur im Browser des jeweiligen Geräts (`localStorage`). iPhone und PC haben getr
 | `auswahl` | Rezepte auf der Einkaufsliste mit Portionen |
 | `auswahl-haken` | abgehakte Posten der gemeinsamen Liste |
 | `wochenplan` | Rezept und Portionen je Wochentag |
+| `wochen-wunsch` | gewählte Tage, Höchstdauer und vorgeschlagene Tage |
 | `backen` | laufende Backzeit: Rezept, Start, Handgriffe, Ende |
 | `einkauf:<rezept>` | Haken in der Einkaufsliste eines Rezepts |
 

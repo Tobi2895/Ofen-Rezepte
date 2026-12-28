@@ -125,7 +125,8 @@ const SHELVES = [
 const ORDER = ['Obst und Gemüse', 'Brot', 'Kühlregal', 'Nudeln und Reis', 'Konserven', 'Soßen und Gewürze', 'Sonstiges', 'Tiefkühl'];
 export const shelf = (name) => SHELVES.find(([, re]) => re.test(name))?.[0] ?? 'Sonstiges';
 
-function combine(chosen) {
+/** Gleiche Sachen aus mehreren Rezepten zusammengezählt */
+export function combine(chosen) {
   const all = new Map();
   for (const { items, factor, title } of chosen) {
     for (const item of items) {
@@ -208,11 +209,45 @@ const SPOILS = { Kühlregal: 1, 'Obst und Gemüse': 1, Brot: 1, Konserven: 1, Ti
 const waste = (chosen) => leftovers(chosen).reduce((n, l) => n + l.share * (SPOILS[shelf(l.name)] ?? 0.15), 0);
 export const freshRests = (chosen) => leftovers(chosen).filter((l) => SPOILS[shelf(l.name)] === 1);
 
+// Was sich ähnelt, soll nicht direkt nacheinander kommen
+const KINDS = [/spätzle/i, /gnocchi|schupfnudeln/i, /tortellini|maultaschen/i, /penne|fusilli|makkaroni|linguine|spaghetti|nudeln|kritharaki/i, /reis$/i, /kartoffel/i, /linsen/i, /couscous/i];
+const names = (r) => r.items.filter((i) => !i.basic).map((i) => i.name);
+export const kind = (r) => KINDS.findIndex((re) => names(r).some((n) => re.test(n)));
+const BASES = [/tomaten/i, /sahne/i, /kokosmilch/i];
+const alike = (a, b) => (kind(a) >= 0 && kind(a) === kind(b) ? 1 : 0) + (BASES.some((re) => [a, b].every((r) => names(r).some((n) => re.test(n)))) ? 0.2 : 0);
+
+/** Verteilt Rezepte so auf die freien Plätze (slots) der Woche, dass Ähnliches nicht nebeneinander liegt */
+export function arrange(week, slots, found) {
+  const near = new Map(found.map((a) => [a, new Map([...found, ...week.filter(Boolean)].map((b) => [b, alike(a, b)]))]));
+  const row = [...week];
+  let best = found, least = Infinity;
+  const place = (n, left, sum) => {
+    if (sum >= least) return;
+    if (n === slots.length || !left.length) { [best, least] = [slots.slice(0, n).map((s) => row[s]), sum]; return; }
+    const s = slots[n];
+    for (const r of left) {
+      row[s] = r;
+      // Der Tag danach zählt nur, wenn er schon feststeht. Sonst rechnet ihn der nächste Schritt mit.
+      const more = (near.get(r).get(row[s - 1]) ?? 0) + (week[s + 1] ? near.get(r).get(week[s + 1]) : 0);
+      place(n + 1, left.filter((x) => x !== r), sum + more);
+    }
+    row[s] = week[s];
+  };
+  place(0, found, 0);
+  return best;
+}
+
 /** Sucht count verschiedene Rezepte, die zusammen mit den festen möglichst wenig übrig lassen. Der Zufall sorgt für Abwechslung. */
 export function fillWeek(recipes, fixed, count, without = [], random = Math.random) {
   const as = (r) => ({ items: r.items, factor: 1, title: r.title });
   const mood = new Map(recipes.map((r) => [r, random() * 0.8])); // Laune des Tages, sonst kämen immer dieselben
-  const cost = (set) => waste([...fixed, ...set.map(as)]) + set.reduce((n, r) => n + mood.get(r), 0);
+  // Kommt eine Sorte öfter als jeden zweiten Tag, liegt sie zwangsläufig nebeneinander
+  const crowd = (set) => {
+    const sorts = [...fixed, ...set].map(kind).filter((k) => k >= 0);
+    const most = Math.max(0, ...sorts.map((k) => sorts.filter((x) => x === k).length));
+    return Math.max(0, most - Math.ceil((fixed.length + set.length) / 2));
+  };
+  const cost = (set) => waste([...fixed, ...set.map(as)]) + set.reduce((n, r) => n + mood.get(r), 0) + crowd(set);
   let best, least = Infinity;
   for (let run = 0; run < 3; run++) {
     const pool = recipes.filter((r) => !without.includes(r.slug)).map((r) => [random(), r]).sort((a, b) => a[0] - b[0]).map(([, r]) => r);

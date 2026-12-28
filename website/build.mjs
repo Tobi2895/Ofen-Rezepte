@@ -112,7 +112,8 @@ addEventListener('pagereveal', (e) => {
 })();`;
 
 // Neuer Inhalt, neue Adresse: So mischt der Browser nie eine neue Seite mit altem Design aus dem Zwischenspeicher
-const versioned = (f) => `${f}?v=${createHash('sha256').update(readFileSync(join(here, f))).digest('hex').slice(0, 10)}`;
+const MODULES = ['naehrwerte.js', 'liste.js', 'woche.js']; // laden logik.js und naehrwerte.js nach, deshalb zählen die bei der Version mit
+const versioned = (f) => `${f}?v=${createHash('sha256').update([f, ...(MODULES.includes(f) ? ['logik.js', 'naehrwerte.js'] : [])].map((x) => readFileSync(join(here, x), 'utf8')).join('')).digest('hex').slice(0, 10)}`;
 
 const page = ({ title, root, body, cls, left, extra = '' }) => `<!doctype html>
 <html lang="de" data-theme="dark">
@@ -255,7 +256,7 @@ ${restBlock(r)}${factBlock(r)}</div>
 </main>`,
 });
 
-const data = (all, pictures) => `<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, time: r.timeText, fast: r.fast, items: r.items.map(({ text, ...i }) => i), ...(pictures && { img: picture(r.slug, dish(r)) }) }))).replace(/</g, '\\u003c')}</script>`;
+const data = (all, pictures) => `<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, time: r.timeText, fast: r.fast, quick: r.fast ?? r.time, euro: r.facts.euro, items: r.items.map(({ text, ...i }) => i), ...(pictures && { img: picture(r.slug, dish(r)) }) }))).replace(/</g, '\\u003c')}</script>`;
 
 // Kleine Bilder für den Wochenplan als eigene Dateien, mit Version in der Adresse
 const pictures = new Map();
@@ -277,6 +278,7 @@ const shopping = (all) => page({
 <details class="add-more" open><summary>Rezept hinzufügen</summary><ul class="more"></ul></details></section>
 <section class="glass rest" hidden><h2>Reste verwerten</h2><div class="rests"></div></section></div>
 <div class="col"><section class="glass result" hidden><h2>Einkaufen</h2>
+<div class="cost"><p><b></b></p><p class="hint"></p></div>
 <div class="buy"></div>
 <h3>Falls nicht zu Hause</h3><ul class="checks basics"></ul>
 <div class="actions"><button type="button" class="copy">Offene Sachen kopieren</button><button type="button" class="untick">Haken entfernen</button><button type="button" class="empty-all">Liste leeren</button></div>
@@ -292,8 +294,16 @@ const week = (all) => page({
   extra: `\n<script type="module" src="${versioned('woche.js')}"></script>`,
   body: `<main>
 <h1>Wochenplan</h1>
-<div class="fill glass"><p>Ein Tipp füllt die freien Tage so, dass wenig Reste bleiben.</p><button type="button" class="auto">Freie Tage füllen</button><p class="said" role="status"></p></div>
+<form class="fill glass">
+<fieldset class="wdays"><legend>Welche Tage?</legend>
+${Object.entries({ mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' }).map(([d, name]) => `<label><input type="checkbox" name="d" value="${d}" checked aria-label="${name}"><span>${name.slice(0, 2)}</span></label>`).join('\n')}
+</fieldset>
+<fieldset class="wtime"><legend>Höchstens wie lange?</legend>
+<label><input type="radio" name="t" value="999" checked><span>Egal</span></label>
+${[30, 35, 40].map((n) => `<label><input type="radio" name="t" value="${n}" aria-label="${n} Minuten"><span>${n} Min.</span></label>`).join('\n')}
+</fieldset><button type="button" class="auto">Freie Tage füllen</button><p class="said" role="status"></p></form>
 <ul class="days" data-empty="${picture('leer', emptyDish)}"></ul>
+<section class="glass cost" hidden><h2>Einkauf für die Woche <b></b></h2><p></p></section>
 <div class="actions"><a class="go" href="einkauf.html">Zur Einkaufsliste</a><button type="button" class="clear">Woche leeren</button></div>
 </main>
 <dialog class="picker glass" aria-labelledby="wahl"><header><h2 id="wahl"></h2><button type="button" class="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><ul class="options"></ul></dialog>
@@ -320,7 +330,7 @@ writeFileSync(join(out, 'einkauf.html'), shopping(recipes));
 writeFileSync(join(out, 'woche.html'), week(recipes));
 mkdirSync(join(out, 'form'));
 for (const [name, svg] of pictures) writeFileSync(join(out, 'form', name), svg);
-for (const f of ['liste.js', 'woche.js']) writeFileSync(join(out, f), readFileSync(join(here, f), 'utf8').replace('./logik.js', `./${versioned('logik.js')}`));
+for (const f of MODULES) writeFileSync(join(out, f), readFileSync(join(here, f), 'utf8').replace("'./logik.js'", `'./${versioned('logik.js')}'`).replace("'./naehrwerte.js'", `'./${versioned('naehrwerte.js')}'`));
 for (const f of ['style.css', 'app.js', 'logik.js']) copyFileSync(join(here, f), join(out, f));
 copyFileSync(join(here, 'node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), join(out, 'gabarito.woff2'));
 console.log(`${recipes.length} Rezepte gebaut`);
