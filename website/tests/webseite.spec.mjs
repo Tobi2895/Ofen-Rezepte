@@ -404,8 +404,9 @@ test('Gekocht: Sterne und Notiz speichern, kopieren und löschen', async ({ page
   await expectFits(page);
   await accessible(page);
   await page.getByRole('button', { name: 'Rezept schließen' }).click();
+  await expect(page.locator('.sheet')).toBeHidden();
   await expect(page.locator('.card .was').first()).toContainText('★ 4 von 5, zuletzt am');
-  await page.getByRole('button', { name: '1 neue Rückmeldung kopieren' }).click();
+  await page.locator('.log').getByRole('button', { name: '1 neue Rückmeldung kopieren' }).click();
   await expect(page.locator('.log .told')).toContainText('1 kopiert');
   const copied = await page.evaluate(() => window.copied);
   expect(copied).toContain(name);
