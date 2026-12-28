@@ -361,6 +361,7 @@ test('Wochenvorschlag bevorzugt Rezepte, die Packungen aufbrauchen', () => {
 });
 
 test('Leiste im Rezept schaltet zwischen Zutaten, Schritten und Einkaufen um', async ({ page, isMobile }) => {
+  test.slow(); // mehrere Prüfungen auf Barrierefreiheit, in Safari auf GitHub dauert das
   await page.goto('');
   await page.locator('.card a').first().click();
   const see = (q) => page.locator(`.leaf ${q}`);
@@ -384,6 +385,7 @@ test('Leiste im Rezept schaltet zwischen Zutaten, Schritten und Einkaufen um', a
 });
 
 test('Gekocht: Sterne und Notiz speichern, kopieren und löschen', async ({ page }) => {
+  test.slow(); // mehrere Prüfungen auf Barrierefreiheit, in Safari auf GitHub dauert das
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } }));
   await page.goto('');
   await expect(page.locator('.log')).toBeHidden();
