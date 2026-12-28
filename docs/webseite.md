@@ -32,7 +32,7 @@ Schlägt ein Test fehl, liegt unter Actions beim Lauf ein Testbericht mit Screen
 ## Funktionen
 
 - **Suche „Was hast du da?“:** mehrere Zutaten mit Komma, die meisten Treffer zuerst. Dazu Zeitfilter und „Überrasch mich“.
-- **Rezept-Karte:** öffnet sich über der Liste. Blättern mit Wischen, Pfeilen oder Pfeiltasten, schließen mit X, Zurück oder Escape. Jedes Rezept hat eine eigene Adresse zum Teilen.
+- **Rezept-Karte:** öffnet sich über der Liste. Blättern mit Wischen, Pfeilen oder Pfeiltasten (auch dabei fallen die Zutaten in die Form), schließen mit X, Zurück oder Escape. Jedes Rezept hat eine eigene Adresse zum Teilen.
 - **Portionen und Schnell-Variante:** stellen Zutaten, Schritte und Einkaufsliste um.
 - **Gemeinsame Einkaufsliste:** zählt Rezepte zusammen, rundet auf ganze Packungen auf und sortiert nach Regalen.
 - **Wochenplan:** ein Rezept pro Tag. Geplante Rezepte stehen automatisch auf der Einkaufsliste.

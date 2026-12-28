@@ -137,6 +137,27 @@ test('Schnelles Blättern mit Animation überspringt kein Rezept', async ({ brow
   await page.close();
 });
 
+test('Beim Blättern fallen die Zutaten in die Form wie beim Öffnen', async ({ browser, baseURL, isMobile }) => {
+  const page = await browser.newPage({ baseURL, isMobile, hasTouch: isMobile, reducedMotion: 'no-preference' });
+  await page.goto('');
+  const names = await page.locator('.card h2').allTextContents();
+  await page.locator('.card a').first().click();
+  await expect(page.locator('.sheet')).toHaveAttribute('aria-label', names[0]);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => {
+    window.started = [];
+    document.addEventListener('animationstart', (e) => window.started.push([e.animationName, e.target.closest('.leaf')?.querySelector('h1').textContent]));
+  });
+  if (isMobile) await swipe(page, -200);
+  else await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.sheet')).toHaveAttribute('aria-label', names[1]);
+  for (const name of ['fallen', 'auftauchen']) {
+    await expect.poll(() => page.evaluate(([n, t]) => window.started.some(([a, b]) => a === n && b === t), [name, names[1]]), name).toBe(true);
+  }
+  await expect.poll(() => page.evaluate(() => document.querySelector('.leaf').getAnimations({ subtree: true }).filter((a) => a.playState !== 'finished').length), 'alles kommt zur Ruhe').toBe(0);
+  await page.close();
+});
+
 test('Mengen werden richtig umgerechnet', () => {
   for (const [from, factor, to] of [
     ['250 g Penne (½ Packung)', 1.5, '375 g Penne (¾ Packung)'],

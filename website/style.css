@@ -510,7 +510,7 @@ html:has(dialog[open]) { overflow: hidden; }
   ::view-transition-old(titel), ::view-transition-new(titel) { height: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; }
 
-  .top .drop { animation: fallen 0.6s calc(0.22s + var(--i) * 55ms) both; }
+  .top .drop { animation: fallen 0.6s calc(0.22s + var(--spaeter, 0s) + var(--i) * 55ms) both; }
   @keyframes fallen {
     0% { transform: translateY(-340px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
     55% { transform: none; animation-timing-function: ease-out; }
@@ -518,10 +518,12 @@ html:has(dialog[open]) { overflow: hidden; }
     100% { transform: none; }
   }
 
-  .still .drop, .still section { animation: none !important; }
-  .cols section { animation: auftauchen 0.6s 0.25s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
-  .cols .steps { animation-delay: 0.33s; }
-  .cols .notes, .cols .shop { animation-delay: 0.41s; }
+  
+  .cols section { animation: auftauchen 0.6s calc(0.25s + var(--spaeter, 0s)) cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+  .cols .steps { animation-delay: calc(0.33s + var(--spaeter, 0s)); }
+  .cols .notes, .cols .shop { animation-delay: calc(0.41s + var(--spaeter, 0s)); }
+  /* Karte unter dem Stapel: Form noch leer, Zutaten und Text warten, bis wirklich geblättert wird */
+  .leaf.still .drop, .leaf.still section { animation-play-state: paused; }
   @keyframes auftauchen { from { opacity: 0; transform: translateY(2.5rem); } }
 
   /* Moduswechsel breitet sich vom Schalter aus wie Licht im Ofen */

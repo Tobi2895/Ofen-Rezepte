@@ -335,6 +335,9 @@ if (sheet) {
       // Mit dem Finger geht es im Schwung weiter, per Pfeil nimmt die Karte erst Fahrt auf
       const easing = x ? 'cubic-bezier(0.15, 0.6, 0.35, 1)' : 'cubic-bezier(0.5, 0, 0.25, 1)';
       const ms = x ? 340 : 480;
+      // Zutaten fallen und Abschnitte tauchen auf wie beim Öffnen, sobald die obere Karte den Blick freigibt
+      el?.style.setProperty('--spaeter', x ? '0s' : '0.15s');
+      el?.classList.remove('still');
       await Promise.all([glide(leaf, pushed(x), pushed(end), ms, easing), glide(el, below(x), below(end), ms, easing)]);
       if (current !== from) return el.remove(); // inzwischen geschlossen
       const focused = leaf.contains(document.activeElement);
