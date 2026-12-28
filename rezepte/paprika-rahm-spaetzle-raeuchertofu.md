@@ -1,6 +1,6 @@
 # Paprika-Rahm-Spätzle mit Räuchertofu (Ofen, 2 Portionen)
 
-_Gesamtzeit: ca. 30 Min. (inkl. Vorheizen)_
+_Gesamtzeit: ca. 30 Min., Schnell-Variante ca. 25 Min. (inkl. Vorheizen)_
 
 ## Rezept
 
@@ -26,6 +26,21 @@ _Gesamtzeit: ca. 30 Min. (inkl. Vorheizen)_
 
 Tipp: Wenn es beim Umrühren schon dick aussieht, einen Schuss Brühe dazu.
 Ohne TK-Paprika: 2 frische Paprika in Streifen und insgesamt 250 ml Brühe.
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 300 g TK-Paprikastreifen, in der Mikrowelle aufgetaut
+- 150 ml Gemüsebrühe, mit kochendem Wasser angerührt (nur ½ TL Pulver)
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Paprika in der Mikrowelle auftauen (ca. 4–5 Min.). Kochend heiße Brühe mit Sahne, Tomatenmark, Sojasoße und Gewürzen glatt rühren und 2 Min. in der Mikrowelle warm machen (nicht kochen lassen).
+3. Spätzle, Tofu, Paprika und Zwiebel in die Form, warme Soße drüber, gut umrühren, flach verteilen.
+4. 7 Min. offen backen, dann umrühren und abschmecken.
+5. Weitere 7–8 Min. backen, bis die Soße cremig ist.
+
+Hinweis: Zeit spart hier vor allem das Auftauen, das läuft neben dem Vorheizen. Das Tauwasser gehört mit in die Form. (Geschätzt, noch nicht probiert.)
 
 ## Einkaufsliste Rewe
 - Frische Eierspätzle, 500 g (vorhanden)

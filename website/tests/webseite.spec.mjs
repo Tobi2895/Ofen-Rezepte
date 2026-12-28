@@ -306,7 +306,10 @@ test('Wochenvorschlag hält sich an Tage, Zeit und Abwechslung', async ({ page }
   await expect(page.getByRole('checkbox', { name: 'Samstag' })).not.toBeChecked();
   await page.getByRole('button', { name: 'Woche leeren' }).click();
   for (const d of [5, 6]) await page.locator('.wdays label').nth(d).click();
-  await page.locator('.wtime label').nth(1).click(); // für 7 Tage gibt es nicht genug schnelle Rezepte
+  await page.evaluate(() => { // nur drei Rezepte sind noch frei, der Rest steht schon auf der Einkaufsliste
+    const all = JSON.parse(document.getElementById('daten').textContent);
+    localStorage.setItem('auswahl', JSON.stringify(Object.fromEntries(all.slice(3).map((r) => [r.slug, 2]))));
+  });
   await page.getByRole('button', { name: 'Freie Tage füllen' }).click();
   await expect(page.locator('.fill .said')).toContainText(/frei\. Erlaube mehr Zeit/);
   await expectFits(page);
@@ -447,12 +450,12 @@ test('Reste verwerten: Vorschlag öffnet das Rezept und kommt auf die Liste', as
   const sheet = page.locator('.sheet');
   await expect(sheet.locator('.rest')).toContainText('100 g Schmand übrig');
   await expectFits(page);
-  await sheet.locator('.rest a:visible', { hasText: 'Chili-Nudeln' }).click();
-  await expect(sheet).toHaveAttribute('aria-label', /Chili-Nudeln/);
+  await sheet.locator('.rest a:visible', { hasText: 'Burrito-Reis' }).click();
+  await expect(sheet).toHaveAttribute('aria-label', /Burrito-Reis/);
   await expect(sheet).toBeVisible();
   await page.goto('einkauf.html');
   await page.getByRole('button', { name: /^Schupfnudeln/ }).click();
-  await page.getByRole('button', { name: /^Chili-Nudeln.* zur Liste$/ }).click();
+  await page.getByRole('button', { name: /^Burrito-Reis.* zur Liste$/ }).click();
   await expect(page.locator('.chosen li')).toHaveCount(2);
   // Haken gilt nur für die Menge, die beim Abhaken dastand
   await page.locator('.buy li', { hasText: 'Schmand' }).locator('input').check();

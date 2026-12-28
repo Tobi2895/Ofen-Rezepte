@@ -1,6 +1,6 @@
 # Gnocchi-Ratatouille mit Feta (Ofen, 2 Portionen)
 
-_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
+_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min., Schnell-Variante ca. 30 Min. (inkl. Vorheizen)_
 
 ## Rezept
 
@@ -24,6 +24,21 @@ _vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
 5. Feta darüberbröseln, weitere 12–15 Min. backen, bis die Gnocchi weich und der Feta leicht gebräunt ist.
 
 Tipp: Kein Salz extra – Feta und Brühe salzen genug.
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 300 g TK-Gemüse „Mediterran“ oder Grillgemüse, in der Mikrowelle aufgetaut
+- 100 ml Wasser, kochend aus dem Wasserkocher
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Gemüse in einer Schüssel in der Mikrowelle auftauen (ca. 4–5 Min.). Danach Tomaten, Öl, Brühpulver und Gewürze darin verrühren und 2–3 Min. heiß machen.
+3. Gnocchi in die Form, heiße Gemüse-Soße und kochendes Wasser dazu (nicht in eine kalte Glasform gießen), gut umrühren.
+4. 10 Min. offen backen, dann umrühren.
+5. Feta darüberbröseln, weitere 8–10 Min. backen, bis die Gnocchi weich sind.
+
+Hinweis: Zeit spart hier vor allem das Auftauen, das läuft neben dem Vorheizen. Das Tauwasser gehört mit in die Form. (Geschätzt, noch nicht probiert.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Frische Gnocchi, 500 g

@@ -2,6 +2,7 @@
 // Neue Zutat? Einfach eine Zeile in FOOD ergänzen: [Suchmuster, Anzahl, Zeichenfunktion].
 
 const SAUCE = [
+  [/pesto/, '#64802c', '#93ad4d'],
   [/passierte|gehackte tomaten|stückige tomaten/, '#c93a22', '#e0573a'],
   [/kokosmilch|curry/, '#e0a02c', '#f2c25a'],
   [/hoisin|sojasauce/, '#7a3d1c', '#a45a2a'],
@@ -53,6 +54,8 @@ const FOOD = [
   [/sesam/, 60, () => '<ellipse rx="3" ry="1.800" fill="#fff0cf"/>'],
   [/halloumi/, 13, cube(24, '#fbeecb', '#c98d3f')],
   [/\beier\b/, 3, () => '<path d="M-40 4Q-46-26-14-32T36-22 38 18 6 36-40 4" fill="#efe6d2"/><path d="M-37 2Q-42-24-13-29T33-20 35 15 5 32-37 2" fill="#fffdf8"/><circle cx="-1" r="14" fill="#f2a01c"/><circle cx="-5" cy="-5" r="4.500" fill="#ffd27a"/>'],
+  [/kirschtomaten/, 16, ball(13, '#d23a24', '#f28a6c')],
+  [/blauschimmel/, 15, () => '<rect x="-10" y="-9" width="20" height="18" rx="4" fill="#ddd3bd"/><rect x="-10" y="-9" width="18" height="15" rx="4" fill="#fffdf6"/><g fill="#5f86a0"><circle cx="-5" cy="-4" r="2"/><circle cx="2" cy="1" r="2.400"/><circle cx="4" cy="-6" r="1.300"/></g>'],
   [/feta/, 15, cube(18, '#fffdf6', '#ddd3bd')],
   [/mozzarella/, 8, () => '<path d="M-20 2Q-22-16-4-15T19-8 14 13-8 16-20 2" fill="#efe2c4"/><path d="M-17 0Q-18-13-3-12T15-7 10 9-7 12-17 0" fill="#fffdf6"/>'],
   [/gouda|bergkäse|hartkäse|parmesan/, 24, (R) => line(`M-9 0q9-${R() * 9} 18 0`, '#ffcf5a', 4)],
@@ -97,7 +100,7 @@ export function dish(r, suffix = '') {
       placed.push(best);
       drops[i % 3] += `<g transform="translate(${n(best[0])} ${n(best[1])}) rotate(${Math.floor(R() * 360)})">${draw(R)}</g>`;
     }
-    if (/feta|mozzarella|gouda|halloumi/.test(re.source)) cheese.push(...placed);
+    if (/feta|mozzarella|gouda|halloumi|blauschimmel/.test(re.source)) cheese.push(...placed);
     for (const d of drops) food += `<g class="drop" style="--i:${drop++}">${d}</g>`;
   }
   // Bräune für „Backen starten“: Rand und Flecken, über --braun (0 bis 1) eingeblendet

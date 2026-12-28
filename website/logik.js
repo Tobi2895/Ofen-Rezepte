@@ -5,7 +5,7 @@ const FRACTIONS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 
 const NUM = '(?:\\d+(?:,\\d+)?|[½¼¾⅓⅔])';
 const PLURAL = {
   Dose: 'Dosen', Packung: 'Packungen', Becher: 'Becher', Beutel: 'Beutel', Kugel: 'Kugeln', Schale: 'Schalen', Bund: 'Bund', Prise: 'Prisen',
-  Zwiebel: 'Zwiebeln', Apfel: 'Äpfel', Knoblauchzehe: 'Knoblauchzehen', Zitrone: 'Zitronen', Knolle: 'Knollen', Tüte: 'Tüten', Paprika: 'Paprika', Fladenbrot: 'Fladenbrote',
+  Zwiebel: 'Zwiebeln', Apfel: 'Äpfel', Knoblauchzehe: 'Knoblauchzehen', Zitrone: 'Zitronen', Knolle: 'Knollen', Tüte: 'Tüten', Stange: 'Stangen', Paprika: 'Paprika', Fladenbrot: 'Fladenbrote',
 };
 const SINGULAR = Object.fromEntries(Object.entries(PLURAL).map(([one, many]) => [many, one]));
 const WHOLE = /^(Prise|Knoblauchzehe)/; // davon gibt es keine halben

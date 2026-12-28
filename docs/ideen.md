@@ -65,4 +65,4 @@ Weitere Möglichkeiten, nicht bevorzugt:
 
 ## Rezepte
 
-- **Neue ausprobieren:** Shakshuka, Kartoffel-Brokkoli, Burrito-Reis, Couscous und Linsen-Dal sind noch nicht gekocht. Danach Zeiten und Mengen anpassen und den Hinweis „geschätzt“ entfernen.
+- **Neue ausprobieren:** Shakshuka, Kartoffel-Brokkoli, Burrito-Reis, Couscous, Linsen-Dal, Gnocchi mit Spinat, Tortellini in Tomatensahne, Käsespätzle, Pesto-Gnocchi und Maultaschen in Pilzrahm sind noch nicht gekocht, ebenso die sieben Schnell-Varianten mit aufgetautem Gemüse. Danach Zeiten und Mengen anpassen und den Hinweis „geschätzt“ entfernen.

@@ -1,6 +1,6 @@
 # Kartoffel-Brokkoli in Senfrahm (Ofen, 2 Portionen)
 
-_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
+_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min., Schnell-Variante ca. 30 Min. (inkl. Vorheizen)_
 
 ## Rezept
 
@@ -24,6 +24,21 @@ _vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
 
 Tipp: Mit rohen Kartoffeln geht es auch, aber dann 1,5 cm kleine Würfel nehmen und ca. 20 Min. länger backen.
 Hinweis: Zeiten geschätzt, beim ersten Mal beobachten.
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 300 g TK-Brokkoli, in der Mikrowelle aufgetaut
+- 50 ml Wasser, kochend aus dem Wasserkocher + 1 TL Gemüsebrühe-Pulver
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Brokkoli in der Mikrowelle auftauen (ca. 4–5 Min.). Kochendes Wasser mit Brühpulver, Sahne, Senf und Gewürzen verrühren und 2 Min. in der Mikrowelle warm machen (nicht kochen lassen).
+3. Kartoffeln, Brokkoli und Zwiebel in die Form, warme Soße drüber, umrühren und flach verteilen.
+4. 10 Min. offen backen, dann umrühren und den Käse darüberstreuen.
+5. Weitere 8–10 Min. backen, bis der Käse goldbraun ist.
+
+Hinweis: Zeit spart hier vor allem das Auftauen, das läuft neben dem Vorheizen. Das Tauwasser gehört mit in die Form. (Geschätzt, noch nicht probiert.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Vorgegarte Kartoffeln, 500 g (vakuumiert, bei Kartoffeln oder im Kühlregal)

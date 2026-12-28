@@ -1,6 +1,6 @@
 # Couscous mit Halloumi & Grillgemüse (Ofen, 2 Portionen)
 
-_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
+_vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min., Schnell-Variante ca. 30 Min. (inkl. Vorheizen)_
 
 ## Rezept
 
@@ -26,6 +26,20 @@ _vegetarisch · ca. 25 Min. im Ofen · Gesamtzeit ca. 35 Min. (inkl. Vorheizen)_
 
 Tipp: Kein Salz extra, Halloumi und Brühe salzen genug. Der Couscous kommt erst später dazu, sonst trocknet er in der offenen Form aus.
 Hinweis: Zeiten geschätzt, beim ersten Mal beobachten.
+
+## Schnell-Variante (Wasserkocher)
+
+**Andere Zutaten**
+- 300 g TK-Grillgemüse, in der Mikrowelle aufgetaut
+
+**Schritte**
+1. Ofen auf 200 °C Umluft vorheizen.
+2. Grillgemüse in der Mikrowelle auftauen (ca. 4–5 Min.). Mit Tauwasser, Kichererbsen, Halloumi, Öl und Gewürzen in der Form mischen und flach verteilen.
+3. 10 Min. offen backen. Währenddessen Wasser im Wasserkocher erhitzen.
+4. Kochendes Wasser mit Brühpulver und Tomatenmark verrühren. Couscous in die heiße Form streuen, Brühe darübergießen, umrühren und den Couscous unter die Flüssigkeit drücken.
+5. Weitere 6–8 Min. backen, bis die Flüssigkeit aufgesogen ist. Mit einer Gabel auflockern, mit Zitrone abschmecken.
+
+Hinweis: Zeit spart hier vor allem das Auftauen, das läuft neben dem Vorheizen. Das Tauwasser gehört mit in die Form. (Geschätzt, noch nicht probiert.)
 
 ## Einkaufsliste (normaler Supermarkt)
 - Couscous, 500 g (Rest für ein zweites Mal)
