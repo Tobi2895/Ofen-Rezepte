@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { facts } from '../naehrwerte.js';
-import { buyScaled, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
+import { bakeTimes, buyScaled, fillWeek, leftovers, merge, scale, shelf, shopItems, usesFor } from '../logik.js';
 
 // Alle Tests lesen den Ordner rezepte/ aus und gelten damit auch für neue Rezepte.
 const folder = new URL('../../rezepte/', import.meta.url);
@@ -186,6 +186,112 @@ test('X ist auch in der Auswahl im Wochenplan nicht markiert', async ({ page }) 
   for (const s of ['.picker', '.picker .close']) await expect(page.locator(s)).toHaveCSS('outline-style', 'none');
 });
 
+test('Karte nach unten wegwischen schließt, kurz ziehen und Scrollen nicht', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Wischen gibt es nur am Handy');
+  await page.goto('');
+  const start = page.url();
+  const sheet = page.getByRole('dialog');
+  const pull = (dy, dx = 0) => page.evaluate(async ([dy, dx]) => {
+    const target = document.querySelector('.sheet .scroll h1');
+    const fire = (type, i) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      const at = [{ clientX: 150 + (dx * i) / 8, clientY: 200 + (dy * i) / 8 }];
+      Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : at });
+      target.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    fire('touchstart', 0);
+    let held = false;
+    for (let i = 1; i <= 8; i++) { held = fire('touchmove', i); await new Promise((r) => setTimeout(r, 30)); }
+    fire('touchend', 8);
+    return held;
+  }, [dy, dx]);
+  await page.locator('.card a').first().click();
+  await expect(sheet).toBeVisible();
+  expect(await pull(30), 'hält das Scrollen an').toBe(true);
+  await expect(page.locator('.leaf')).toHaveCSS('transform', 'none');
+  await expect(sheet, 'zu kurz').toBeVisible();
+  expect(await pull(-200), 'nach oben scrollt der Browser').toBe(false);
+  expect(await pull(40, 200), 'seitlich wird geblättert').toBe(false);
+  await page.locator('.scroll').evaluate((e) => { e.scrollTop = 200; });
+  expect(await pull(250), 'mitten im Rezept wird gescrollt').toBe(false);
+  await page.locator('.scroll').evaluate((e) => { e.scrollTop = 0; });
+  await pull(250);
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(start);
+  await page.locator('.card a').nth(1).click(); // danach liegt die Karte wieder an ihrem Platz
+  await expect(sheet).toBeVisible();
+  await expect(page.locator('.leaf')).toHaveCSS('transform', 'none');
+});
+
+test('Backzeiten werden aus den Schritten gelesen', () => {
+  expect(bakeTimes(['Ofen auf 200 °C vorheizen.', '3 Min. in der Mikrowelle anwärmen.', '**15 Min.** backen, dann umrühren.', 'Weitere 10 Min. backen, Käse verteilen, noch 5–10 Min. backen. Für festes Eigelb 3–4 Min. länger.']))
+    .toEqual({ stops: [[15, 3], [25, 4]], from: 30, to: 35 });
+  expect(bakeTimes(['10 Min. backen, bis er Farbe bekommt.', 'Umrühren.', 'Weiterbacken und ab Minute 22 probieren, insgesamt ca. 25–30 Min.'])).toEqual({ stops: [[10, 2]], from: 22, to: 30 });
+  for (const slug of slugs) { // muss zur Angabe „Min. im Ofen“ oben im Rezept passen
+    const md = readFileSync(new URL(`${slug}.md`, folder), 'utf8');
+    const said = md.match(/(\d+) Min\. im Ofen/)?.[1];
+    const steps = md.split(/\*\*Schritte\*\*|#+ Schritte/)[1]?.split(/\n#/)[0].split('\n').filter((l) => /^\d+\. /.test(l)).map((l) => l.replace(/^\d+\. /, ''));
+    if (said && steps?.length) expect(Math.abs(bakeTimes(steps).to - Number(said)), slug).toBeLessThanOrEqual(3);
+  }
+});
+
+test('Backen starten: Restzeit, Handgriff, Bräune und Ende', async ({ page }) => {
+  await page.goto(url('brokkoli-kaese-makkaroni'));
+  const oven = page.locator('.oven');
+  const brown = () => page.locator('.top .brown').evaluate((e) => Number(getComputedStyle(e).opacity));
+  const later = (min) => page.evaluate((m) => {
+    const b = JSON.parse(localStorage.getItem('backen'));
+    localStorage.setItem('backen', JSON.stringify({ ...b, start: b.start - m * 60000 }));
+  }, min);
+  await expect(oven).toBeHidden();
+  expect(await brown()).toBe(0);
+  await page.getByRole('button', { name: 'Backen starten' }).click();
+  await expect(oven).toContainText(/1[45]:\d\d bis zum nächsten Handgriff \(Schritt 4\)/);
+  await expectFits(page);
+  await accessible(page);
+  await later(15.5);
+  await page.reload(); // läuft nach dem Neuladen weiter
+  await expect(oven).toContainText('Schritt 4 ist jetzt dran');
+  await later(16);
+  await expect(oven).toContainText('Jetzt schon prüfen');
+  await later(5);
+  await expect(oven).toContainText('Raus aus dem Ofen');
+  await expect.poll(brown).toBeGreaterThan(0.9);
+  await page.getByRole('button', { name: 'Beenden' }).click();
+  await expect(oven).toBeHidden();
+  await expect.poll(brown).toBe(0);
+});
+
+test('Freie Tage füllen lässt Gewähltes stehen und mischt neu', async ({ page }) => {
+  await page.goto('woche.html');
+  await page.getByRole('button', { name: 'Rezept für Mittwoch wählen' }).click();
+  await page.locator('.options').getByRole('button', { name: /^Chili-Nudeln/ }).click();
+  await page.getByRole('button', { name: 'Freie Tage füllen' }).click();
+  await expect(page.locator('.day.free')).toHaveCount(0);
+  await expect(page.locator('.day').nth(2)).toContainText('Chili-Nudeln');
+  await expect(page.locator('.fill .said')).toContainText('6 Tage gefüllt');
+  const names = () => page.locator('.day .dish-name a').allTextContents();
+  const before = await names();
+  expect(new Set(before).size, 'kein Gericht doppelt').toBe(7);
+  await page.getByRole('button', { name: 'Andere Vorschläge' }).click();
+  await expect.poll(async () => (await names()).join()).not.toBe(before.join());
+  expect((await names())[2]).toContain('Chili-Nudeln');
+  await expect(page.locator('.day.today')).toHaveCount(1);
+  expect(await page.locator('.day img').evaluateAll((all) => all.every((i) => i.complete && i.naturalWidth)), 'Bilder geladen').toBe(true);
+  await expectFits(page);
+  await accessible(page);
+  await page.getByRole('button', { name: 'Woche leeren' }).click();
+  await expect(page.locator('.day.free')).toHaveCount(7);
+  await expectFits(page);
+});
+
+test('Wochenvorschlag bevorzugt Rezepte, die Packungen aufbrauchen', () => {
+  const r = (slug, need) => ({ slug, title: slug, items: shopItems([{ title: '', items: ['Schmand, 200 g'] }], [`${need} g Schmand`]) });
+  const all = [r('a', 100), r('b', 100), r('c', 110), r('d', 110)];
+  expect(fillWeek(all, [], 2, [], () => 0).map((x) => x.slug).sort()).toEqual(['a', 'b']);
+});
+
 test('Mengen werden richtig umgerechnet', () => {
   for (const [from, factor, to] of [
     ['250 g Penne (½ Packung)', 1.5, '375 g Penne (¾ Packung)'],
@@ -348,7 +454,7 @@ test('Reste-Suche sortiert nach Treffern', async ({ page }) => {
   await search.fill('Feta, Tomaten, Kritharaki');
   await expect(page.locator('.card:visible h2').first()).toHaveText('Griechische Kritharaki mit Feta');
   await expect(page.locator('.card:visible .hits').first()).toHaveText('3 von 3: Feta, Tomaten, Kritharaki');
-  await expect(page.locator('.count')).toContainText('die meisten Treffer zuerst');
+  await expect(page.locator('.count')).toContainText('meiste Treffer zuerst');
   await search.fill('Tomaten'); // Tomatenmark zählt nicht
   await expect(page.locator(`.card a[href$="${url('pilzrahm-spaetzle-champignons')}"]`)).toBeHidden();
 });

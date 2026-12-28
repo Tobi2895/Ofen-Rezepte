@@ -32,10 +32,12 @@ Schlägt ein Test fehl, liegt unter Actions beim Lauf ein Testbericht mit Screen
 ## Funktionen
 
 - **Suche „Was hast du da?“:** mehrere Zutaten mit Komma, die meisten Treffer zuerst. Dazu Zeitfilter und „Überrasch mich“.
-- **Rezept-Karte:** öffnet sich über der Liste. Blättern mit Wischen, Pfeilen oder Pfeiltasten (auch dabei fallen die Zutaten in die Form), schließen mit X, Zurück oder Escape. Jedes Rezept hat eine eigene Adresse zum Teilen.
+- **Rezept-Karte:** öffnet sich über der Liste. Blättern mit Wischen, Pfeilen oder Pfeiltasten (auch dabei fallen die Zutaten in die Form), schließen mit X, Zurück, Escape oder am Handy durch Wegwischen nach unten (nur ganz oben im Rezept). Der Hintergrund schimmert in der Soßenfarbe (`SAUCE` in `form.mjs`). Jedes Rezept hat eine eigene Adresse zum Teilen.
 - **Portionen und Schnell-Variante:** stellen Zutaten, Schritte und Einkaufsliste um.
 - **Gemeinsame Einkaufsliste:** zählt Rezepte zusammen, rundet auf ganze Packungen auf und sortiert nach Regalen.
 - **Wochenplan:** ein Rezept pro Tag. Geplante Rezepte stehen automatisch auf der Einkaufsliste.
+- **Freie Tage füllen:** schlägt Rezepte vor, die zusammen wenig frische Reste lassen (`fillWeek` in `logik.js`). „Andere Vorschläge“ mischt neu, selbst Gewähltes bleibt.
+- **Backen starten:** Restzeit bis zum nächsten Handgriff, der Rand glüht, die Form bräunt. Die Zeiten liest `bakeTimes` in `logik.js` aus den Schritten. Ab 3 Portionen 5–10 Min. länger. Klingelt nicht.
 - **Reste verwerten:** zeigt, was von Packungen übrig bleibt und welches Rezept es braucht.
 - **Nährwerte und Preis:** grobe Schätzung pro Portion.
 
@@ -49,6 +51,7 @@ Nur im Browser des jeweiligen Geräts (`localStorage`). iPhone und PC haben getr
 | `auswahl` | Rezepte auf der Einkaufsliste mit Portionen |
 | `auswahl-haken` | abgehakte Posten der gemeinsamen Liste |
 | `wochenplan` | Rezept und Portionen je Wochentag |
+| `backen` | laufende Backzeit: Rezept, Start, Handgriffe, Ende |
 | `einkauf:<rezept>` | Haken in der Einkaufsliste eines Rezepts |
 
 ## Häufige Anpassungen

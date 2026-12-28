@@ -68,5 +68,8 @@ Falls nicht zu Hause:
 - Alles unter `Falls nicht zu Hause:` gilt als Vorrat und wird nicht mitgezählt.
 - Den Laden in die Überschrift schreiben: `## Einkaufsliste Rewe` oder `(normaler Supermarkt)`.
 
+**Schritte**
+- Backzeiten als `15 Min. offen backen, dann umrühren` und `Weitere 15–20 Min. backen` schreiben. Daraus berechnet die Seite die Restzeit bei „Backen starten“.
+
 **Tipps**
 - Mengen in Tipps und Schritten werden nicht umgerechnet. In den Schritten deshalb möglichst keine Mengen nennen.

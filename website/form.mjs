@@ -70,15 +70,18 @@ function random(seed) {
 }
 
 // Jede Zutat liegt in drei Schüben (.drop), damit sie beim Öffnen nacheinander hineinfallen kann.
+export const sauce = (r) => (SAUCE.find(([re]) => re.test(r.ingredients.join('\n').toLowerCase())) ?? SAUCE.at(-1)).slice(1);
+
 export function dish(r, suffix = '') {
   const R = random(r.slug);
   const [W, H] = [400, 300];
   const text = r.ingredients.join('\n').toLowerCase();
-  const [, dark, light] = SAUCE.find(([re]) => re.test(text)) ?? SAUCE.at(-1);
+  const [dark, light] = sauce(r);
   const id = r.slug.replace(/[^a-z0-9]/gi, '') + suffix;
   const n = (v) => v.toFixed(1);
   let food = '';
   let drop = 0;
+  const cheese = []; // hier bräunt es zuerst
   for (const [re, count, draw] of FOOD) {
     if (!re.test(text)) continue;
     const placed = [];
@@ -94,15 +97,25 @@ export function dish(r, suffix = '') {
       placed.push(best);
       drops[i % 3] += `<g transform="translate(${n(best[0])} ${n(best[1])}) rotate(${Math.floor(R() * 360)})">${draw(R)}</g>`;
     }
+    if (/feta|mozzarella|gouda|halloumi/.test(re.source)) cheese.push(...placed);
     for (const d of drops) food += `<g class="drop" style="--i:${drop++}">${d}</g>`;
   }
-  return `<svg class="dish" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-<defs><radialGradient id="s${id}"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient>
+  // Bräune für „Backen starten“: Rand und Flecken, über --braun (0 bis 1) eingeblendet
+  let brown = '';
+  if (suffix === 'rezept') {
+    const spots = cheese.length ? cheese : Array.from({ length: 22 }, () => [40 + R() * (W - 80), 30 + R() * (H - 60)]);
+    brown = `<g class="brown"><rect width="${W}" height="${H}" fill="url(#b${id})"/>${spots.map(([x, y]) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${Math.floor(R() * 360)})"><ellipse rx="${n(9 + R() * 8)}" ry="${n(6 + R() * 5)}" fill="#b4641c" opacity=".5"/><ellipse cx="2" rx="${n(4 + R() * 4)}" ry="${n(3 + R() * 2)}" fill="#6e330c" opacity=".55"/></g>`).join('')}</g>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="dish" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="s${id}"><stop stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></radialGradient>${brown && `<radialGradient id="b${id}" r=".72"><stop offset=".5" stop-color="#7a3a0e" stop-opacity="0"/><stop offset="1" stop-color="#4a1f06" stop-opacity=".85"/></radialGradient>`}
 <clipPath id="c${id}"><rect x="24" y="16" width="${W - 48}" height="${H - 32}" rx="34"/></clipPath></defs>
 <rect x="3" y="${H / 2 - 46}" width="${W - 6}" height="92" rx="24" fill="#d9f3f1" fill-opacity=".28" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
 <rect x="14" y="6" width="${W - 28}" height="${H - 12}" rx="44" fill="#d9f3f1" fill-opacity=".45" stroke="#fff" stroke-opacity=".85" stroke-width="2.500"/>
-<g clip-path="url(#c${id})"><rect width="${W}" height="${H}" fill="url(#s${id})"/>${food}</g>
+<g clip-path="url(#c${id})"><rect width="${W}" height="${H}" fill="url(#s${id})"/>${food}${brown}</g>
 <rect x="24" y="16" width="${W - 48}" height="${H - 32}" rx="34" fill="none" stroke="#5a2a10" stroke-opacity=".3" stroke-width="5"/>
 <path d="M34 ${H * 0.45}V54Q34 26 64 26H${W * 0.42}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="5" stroke-linecap="round"/>
 </svg>`;
 }
+
+/** Leere Form für freie Tage im Wochenplan */
+export const emptyDish = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><g fill="#8fb5b3" fill-opacity=".16" stroke="#8fa9a8" stroke-width="6"><rect x="4" y="104" width="392" height="92" rx="24"/><rect x="14" y="6" width="372" height="288" rx="44"/></g><rect x="34" y="26" width="332" height="248" rx="30" fill="none" stroke="#8fa9a8" stroke-opacity=".5" stroke-width="4"/></svg>`;

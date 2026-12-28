@@ -4,8 +4,8 @@ import { readdirSync, readFileSync, mkdirSync, writeFileSync, rmSync, copyFileSy
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
-import { dish } from './form.mjs';
-import { buyScaled, leftovers, scale, shelf, shopItems, usesFor } from './logik.js';
+import { dish, emptyDish, sauce } from './form.mjs';
+import { bakeTimes, buyScaled, leftovers, scale, shelf, shopItems, usesFor } from './logik.js';
 import { facts } from './naehrwerte.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -75,6 +75,7 @@ function parse(slug, md) {
   }
   r.items = shopItems(r.shop, r.ingredients);
   r.facts = facts(r.ingredients);
+  r.bake = { norm: bakeTimes(r.steps), fast: bakeTimes(r.fastSteps) };
   return r;
 }
 
@@ -147,7 +148,7 @@ const times = (r) => {
 const card = (r) => `<li class="card" data-time="${r.fast ?? r.time ?? 999}" data-search="${esc(plain([r.title, ...r.tags, ...r.ingredients].join(' ')).toLowerCase())}">
 <a href="rezept/${encodeURIComponent(r.slug)}.html">
 ${dish(r)}
-<div class="label glass"><h2>${esc(r.title)}</h2>${times(r)}<p class="hits" hidden></p></div>
+<div class="label"><h2>${esc(r.title)}</h2>${times(r)}<p class="hits" hidden></p></div>
 </a></li>`;
 
 const index = (all) => page({
@@ -157,7 +158,7 @@ const index = (all) => page({
 <div class="show">${dish([...all].sort((a, b) => b.ingredients.length - a.ingredients.length)[0], 'gross')}</div>
 <form class="finder glass" role="search">
 <label for="q">Was hast du da?</label>
-<input id="q" type="search" placeholder="z. B. Feta, Spinat, Zwiebeln" autocomplete="off">
+<input id="q" type="search" placeholder="Zutaten, z. B. Feta, Spinat" autocomplete="off">
 <fieldset><legend>Wie viel Zeit?</legend>
 <label><input type="radio" name="t" value="999" checked><span>Egal</span></label>
 <label><input type="radio" name="t" value="30"><span>Bis 30 Min.</span></label>
@@ -166,7 +167,7 @@ const index = (all) => page({
 </form>
 </header>
 <main>
-<div class="row"><p class="count" role="status">${all.length} Rezepte, die schnellsten zuerst</p><button type="button" class="lucky">Überrasch mich</button></div>
+<div class="row"><p class="count" role="status">${all.length} Rezepte, schnellste zuerst</p><button type="button" class="lucky"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M8.700 8.700h.01M15.300 8.700h.01M12 12h.01M8.700 15.300h.01M15.300 15.300h.01"/></svg>Überrasch mich</button></div>
 <ul class="grid">
 ${all.map(card).join('\n')}
 </ul>
@@ -213,7 +214,7 @@ ${g.items.map((i) => {
 
 const recipe = (r) => page({
   title: `${r.title} – Ofen-Rezepte`, root: '../', cls: 'recipe', left: '<a class="back" href="../index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Alle Rezepte</a>',
-  body: `<main data-slug="${esc(r.slug)}">
+  body: `<main data-slug="${esc(r.slug)}" data-bake="${esc(JSON.stringify(r.bake))}" style="--sosse:${sauce(r)[0]}">
 <header class="top">
 ${dish(r, 'rezept')}
 <div class="title">
@@ -221,7 +222,9 @@ ${dish(r, 'rezept')}
 ${r.intro.map((i) => `<p class="intro">${i}</p>`).join('')}
 ${choices(r)}
 <p class="tags">${[...r.tags, `ca. ${r.facts.kcal} kcal und ${euro(r.facts.euro)} pro Portion`].map(esc).join(', ')}</p>
-</div>
+${r.bake.norm ? `<div class="bake"><button type="button" class="start">Backen starten</button><p class="hint">Zeigt die Restzeit an, klingelt aber nicht.</p>
+<div class="oven" hidden><p><b class="left"></b> <span class="task" role="status"></span></p><button type="button" class="stop">Beenden</button></div></div>
+` : ''}</div>
 </header>
 <div class="cols">
 <div class="col">
@@ -252,7 +255,14 @@ ${restBlock(r)}${factBlock(r)}</div>
 </main>`,
 });
 
-const data = (all) => `<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, time: r.timeText, fast: r.fast, items: r.items.map(({ text, ...i }) => i) }))).replace(/</g, '\\u003c')}</script>`;
+const data = (all, pictures) => `<script type="application/json" id="daten">${JSON.stringify(all.map((r) => ({ slug: r.slug, title: r.title, time: r.timeText, fast: r.fast, items: r.items.map(({ text, ...i }) => i), ...(pictures && { img: picture(r.slug, dish(r)) }) }))).replace(/</g, '\\u003c')}</script>`;
+
+// Kleine Bilder für den Wochenplan als eigene Dateien, mit Version in der Adresse
+const pictures = new Map();
+const picture = (name, svg) => {
+  pictures.set(`${name}.svg`, svg);
+  return `form/${encodeURIComponent(name)}.svg?v=${createHash('sha256').update(svg).digest('hex').slice(0, 10)}`;
+};
 
 const shopping = (all) => page({
   title: 'Einkaufsliste – Ofen-Rezepte', root: '', cls: 'recipe list',
@@ -282,11 +292,12 @@ const week = (all) => page({
   extra: `\n<script type="module" src="${versioned('woche.js')}"></script>`,
   body: `<main>
 <h1>Wochenplan</h1>
-<ul class="days"></ul>
+<div class="fill glass"><p>Ein Tipp füllt die freien Tage so, dass wenig Reste bleiben.</p><button type="button" class="auto">Freie Tage füllen</button><p class="said" role="status"></p></div>
+<ul class="days" data-empty="${picture('leer', emptyDish)}"></ul>
 <div class="actions"><a class="go" href="einkauf.html">Zur Einkaufsliste</a><button type="button" class="clear">Woche leeren</button></div>
 </main>
 <dialog class="picker glass" aria-labelledby="wahl"><header><h2 id="wahl"></h2><button type="button" class="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><ul class="options"></ul></dialog>
-${data(all)}`,
+${data(all, true)}`,
 });
 
 const recipes = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => {
@@ -296,6 +307,7 @@ const recipes = readdirSync(src).filter((f) => f.endsWith('.md')).map((f) => {
   for (const i of r.items) if (!i.basic && shelf(i.name) === 'Sonstiges') console.log(`::warning file=rezepte/${f}::Kein Regal für „${i.name}“ (logik.js)`);
   for (const u of r.facts.unknown) console.log(`::warning file=rezepte/${f}::Nährwert fehlt für „${u}“ (naehrwerte.js)`);
   if (r.fast && !r.fastSteps.length) console.log(`::warning file=rezepte/${f}::Schnell-Variante hat keine eigenen Schritte`);
+  if (!r.bake.norm) console.log(`::warning file=rezepte/${f}::Backzeit in den Schritten nicht erkannt (bakeTimes in logik.js)`);
   if (!r.time) console.log(`::warning file=rezepte/${f}::Gesamtzeit nicht erkannt`);
   return r;
 }).sort((a, b) => (a.fast ?? a.time ?? 999) - (b.fast ?? b.time ?? 999) || a.title.localeCompare(b.title, 'de'));
@@ -306,6 +318,8 @@ writeFileSync(join(out, 'index.html'), index(recipes));
 for (const r of recipes) writeFileSync(join(out, 'rezept', `${r.slug}.html`), recipe(r));
 writeFileSync(join(out, 'einkauf.html'), shopping(recipes));
 writeFileSync(join(out, 'woche.html'), week(recipes));
+mkdirSync(join(out, 'form'));
+for (const [name, svg] of pictures) writeFileSync(join(out, 'form', name), svg);
 for (const f of ['liste.js', 'woche.js']) writeFileSync(join(out, f), readFileSync(join(here, f), 'utf8').replace('./logik.js', `./${versioned('logik.js')}`));
 for (const f of ['style.css', 'app.js', 'logik.js']) copyFileSync(join(here, f), join(out, f));
 copyFileSync(join(here, 'node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2'), join(out, 'gabarito.woff2'));

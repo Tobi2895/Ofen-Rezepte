@@ -163,7 +163,7 @@ export const leftovers = (chosen) => combine(chosen).flatMap(({ key, name, need,
   if (basic || optional || !pack || !need[pack.unit] || !/^(g|ml|Dose|Packung|Becher|Beutel)$/.test(pack.unit)) return [];
   const left = Math.max(1, Math.ceil(need[pack.unit] / pack.n - 0.01)) * pack.n - need[pack.unit];
   if (left < pack.n * 0.05) return [];
-  return [{ key, name, left, unit: pack.unit, text: `${pretty(left, pack.unit)} ${pack.unit} ${name}` }];
+  return [{ key, name, left, share: left / pack.n, unit: pack.unit, text: `${pretty(left, pack.unit)} ${pack.unit} ${name}` }];
 });
 
 /** Rezepte, die einen Rest brauchen können (gerechnet für 2 Portionen), die mit der besten Deckung zuerst */
@@ -178,3 +178,55 @@ export const usesFor = (rest, recipes, without = []) => recipes.filter((r) => !w
     note: `${enough ? `Rest reicht, braucht ${amount}` : `braucht ${amount}, Rest deckt einen Teil`}${item.name.toLowerCase() === rest.key ? '' : `, statt ${item.name}`}`,
   }];
 }).sort((a, b) => b.cover - a.cover);
+
+/** Backzeiten aus den Schritten: wann etwas zu tun ist (stops: [Minute, Schritt]) und ab wann (from) bis wann (to) es fertig ist */
+export function bakeTimes(steps) {
+  const stops = [];
+  let [from, to, total, check] = [0, 0];
+  steps.forEach((step, i) => {
+    if (!/back/i.test(step) || /vorheizen/i.test(step)) return;
+    for (const m of step.replace(/\*/g, '').matchAll(/(insgesamt ca\. |letzten |ab Minute )?(\d+)(?:–(\d+))?(?: Min\.( länger)?)?/gi)) {
+      const [all, before = '', a, b = a, longer] = m;
+      if (/ab Minute/i.test(before)) check = Number(a);
+      else if (!/Min\./.test(all) || longer || /letzten/i.test(before)) continue;
+      else if (before) total = [Number(a), Number(b)];
+      else {
+        from += Number(a);
+        to += Number(b);
+        const todo = /rühren|misch|verteil|streu|brösel/i.test(step.slice(step.indexOf(all.trim())));
+        stops.push([from, todo ? i + 1 : i + 2]); // steht der Handgriff erst im nächsten Schritt?
+      }
+    }
+  });
+  if (total) [from, to] = total;
+  if (check) from = Math.min(from, check);
+  return to ? { stops: stops.filter(([at]) => at < from), from, to } : undefined;
+}
+
+// Offene Packungen: Frisches verdirbt, Trockenes und Gefrorenes hält sich
+const SPOILS = { Kühlregal: 1, 'Obst und Gemüse': 1, Brot: 1, Konserven: 1, Tiefkühl: 0.3 };
+const waste = (chosen) => leftovers(chosen).reduce((n, l) => n + l.share * (SPOILS[shelf(l.name)] ?? 0.15), 0);
+export const freshRests = (chosen) => leftovers(chosen).filter((l) => SPOILS[shelf(l.name)] === 1);
+
+/** Sucht count verschiedene Rezepte, die zusammen mit den festen möglichst wenig übrig lassen. Der Zufall sorgt für Abwechslung. */
+export function fillWeek(recipes, fixed, count, without = [], random = Math.random) {
+  const as = (r) => ({ items: r.items, factor: 1, title: r.title });
+  const mood = new Map(recipes.map((r) => [r, random() * 0.8])); // Laune des Tages, sonst kämen immer dieselben
+  const cost = (set) => waste([...fixed, ...set.map(as)]) + set.reduce((n, r) => n + mood.get(r), 0);
+  let best, least = Infinity;
+  for (let run = 0; run < 3; run++) {
+    const pool = recipes.filter((r) => !without.includes(r.slug)).map((r) => [random(), r]).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
+    const set = pool.splice(0, count);
+    let now = cost(set);
+    for (let better = true; better;) {
+      better = false;
+      for (let i = 0; i < set.length; i++) for (let k = 0; k < pool.length; k++) {
+        [set[i], pool[k]] = [pool[k], set[i]];
+        const c = cost(set);
+        if (c < now - 1e-9) { now = c; better = true; } else [set[i], pool[k]] = [pool[k], set[i]];
+      }
+    }
+    if (now < least) [best, least] = [set, now];
+  }
+  return best;
+}

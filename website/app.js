@@ -91,7 +91,7 @@ if (finder) {
     found.sort((a, b) => b[0] - a[0]); // bei Gleichstand bleibt die Reihenfolge nach Zeit
     grid.append(...found.map(([, c]) => c), ...cards.filter((c) => c.hidden));
     const n = found.length;
-    count.textContent = `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}, ${terms.length > 1 ? 'die meisten Treffer' : 'die schnellsten'} zuerst`;
+    count.textContent = `${n} ${n === 1 ? 'Rezept' : 'Rezepte'}, ${terms.length > 1 ? 'meiste Treffer' : 'schnellste'} zuerst`;
     count.hidden = lucky.hidden = !n;
     empty.hidden = n > 0;
   };
@@ -110,6 +110,52 @@ if (finder) {
 }
 
 // Schnell-Variante, Portionen und gemeinsame Einkaufsliste im Rezept
+// „Backen starten“: Restzeit, glühender Rand und langsam bräunende Form. Läuft über die Uhrzeit weiter, auch nach dem Neuladen.
+const oven = {
+  get() {
+    const b = store.read('backen', null);
+    return b && Date.now() - b.start < (b.to + 60) * 60000 ? b : null; // vergessene Backzeit verfällt
+  },
+  set(v) { try { if (v) localStorage.setItem('backen', JSON.stringify(v)); else localStorage.removeItem('backen'); } catch {} heat(); },
+};
+const heat = () => {
+  const b = oven.get();
+  for (const main of document.querySelectorAll('main[data-bake]')) {
+    const box = main.querySelector('.bake');
+    if (!box) continue;
+    const on = b?.slug === main.dataset.slug;
+    box.querySelector('.start').hidden = box.querySelector('.hint').hidden = on;
+    box.querySelector('.oven').hidden = !on;
+    main.toggleAttribute('data-glut', on);
+    if (!on) { main.style.removeProperty('--braun'); continue; }
+    const min = (Date.now() - b.start) / 60000;
+    const now = b.stops.find(([at]) => min >= at && min < at + 2);
+    const next = b.stops.find(([at]) => at > min);
+    const [until, text] = next ? [next[0], `bis zum nächsten Handgriff (Schritt ${next[1]})`]
+      : min < b.from ? [b.from, 'bis zum Prüfen']
+        : min < b.to ? [b.to, 'bis spätestens fertig. Jetzt schon prüfen.'] : [0, 'Raus aus dem Ofen'];
+    const s = Math.max(0, Math.ceil((until - min) * 60));
+    box.querySelector('.left').textContent = until ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Fertig';
+    const task = box.querySelector('.task');
+    const say = now ? `${text}. Schritt ${now[1]} ist jetzt dran.` : text;
+    if (task.textContent !== say) task.textContent = say; // nur bei Änderung, sonst liest ein Screenreader jede Sekunde vor
+    main.style.setProperty('--braun', Math.min(1, Math.max(0, (min / b.to - 0.2) / 0.8)).toFixed(3));
+  }
+};
+const setupBake = (main) => {
+  const box = main?.querySelector('.bake');
+  if (!box) return;
+  box.querySelector('.start').addEventListener('click', () => {
+    const times = JSON.parse(main.dataset.bake);
+    const { stops, from, to } = (main.dataset.mode === 'fast' && times.fast) || times.norm;
+    const more = main.querySelector('.portions').p.value !== '2'; // größere Menge: 5–10 Min. länger
+    oven.set({ slug: main.dataset.slug, start: Date.now(), stops, from: from + (more ? 5 : 0), to: to + (more ? 10 : 0) });
+  });
+  box.querySelector('.stop').addEventListener('click', () => oven.set());
+};
+setInterval(heat, 1000);
+for (const e of ['storage', 'pageshow']) addEventListener(e, heat);
+
 const setupChoices = (main) => {
   if (!main) return;
   const { slug } = main.dataset;
@@ -202,6 +248,7 @@ const setupShop = (main) => {
 
 setupShop(document.querySelector('main[data-slug]'));
 setupChoices(document.querySelector('main[data-slug]'));
+setupBake(document.querySelector('main[data-slug]'));
 
 // Rezept legt sich als Blatt über die Liste. Die Adresse ändert sich mit, damit Zurück und Teilen funktionieren.
 const sheet = document.querySelector('.sheet');
@@ -250,9 +297,11 @@ if (sheet) {
     const main = document.importNode(page.querySelector('main'), true);
     setupShop(main); // vor den Portionen, damit die Haken am Originaltext hängen
     setupChoices(main);
+    setupBake(main);
     const scroll = el.querySelector('.scroll');
     scroll.replaceChildren(main);
     scroll.scrollTop = 0;
+    heat();
   };
   // Nachbar in der Liste, so wie sie gerade gefiltert ist
   const shown = () => [...document.querySelectorAll('.card:not([hidden]) a')];
@@ -295,10 +344,11 @@ if (sheet) {
     current = undefined;
     if (!sheet.open) return;
     for (const l of sheet.querySelectorAll('.leaf')) if (l !== leaf) l.remove(); // falls gerade geblättert wird
-    leaf.style.transform = '';
     if (!still) await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 80); }); // erst stellt der Browser die alte Scrollposition her
     await animate(() => {
       sheet.close();
+      for (const a of leaf.getAnimations()) a.cancel(); // erst jetzt, damit eine weggezogene Karte von dort zurück in die Liste schrumpft
+      leaf.style.transform = '';
       leaf.querySelector('.scroll').replaceChildren();
       document.title = home;
       if (card !== first) { // Nach dem Blättern liegt das Rezept vielleicht woanders in der Liste
@@ -434,6 +484,49 @@ if (sheet) {
   };
   sheet.addEventListener('pointerup', drop);
   sheet.addEventListener('pointercancel', drop);
+
+  // Nach unten wegwischen schließt. Nur ganz oben im Rezept, sonst wird normal gescrollt.
+  // Mit touchmove statt Zeigern: Nur so lässt sich das Scrollen des Browsers verhindern.
+  let pull;
+  const pulled = (y) => `translateY(${y}px) scale(${1 - Math.min(y, 600) / 4000})`;
+  sheet.addEventListener('touchstart', (e) => {
+    pull = undefined;
+    if (e.touches.length > 1 || sliding || !current || e.target.closest('.close, select') || leaf.querySelector('.scroll').scrollTop > 0) return;
+    pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, dy: 0 };
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (!pull) return;
+    if (e.touches.length > 1 && !pull.on) { pull = undefined; return; }
+    const [dx, dy] = [e.touches[0].clientX - pull.x, e.touches[0].clientY - pull.y];
+    if (!pull.on) {
+      if (!dx && !dy) return;
+      if (drag?.on || dy <= Math.abs(dx)) { pull = undefined; return; }
+      pull.on = true;
+      drag = undefined;
+    }
+    if (e.cancelable) e.preventDefault();
+    pull.dy = Math.max(0, dy);
+    leaf.style.transform = pulled(pull.dy);
+  }, { passive: false });
+  const release = async (e) => {
+    if (!pull) return;
+    const { on, dy, t } = pull;
+    pull = undefined;
+    if (!on) return;
+    sliding = true;
+    if (e.type === 'touchend' && (dy > 140 || (dy > 40 && dy / (e.timeStamp - t) > 0.5)) && history.state?.rezept) {
+      glide(leaf, pulled(dy), pulled(dy + 60), 220, 'ease-out'); // Schwung, bis der Browser zurückgeht
+      sliding = false;
+      return back();
+    }
+    const old = leaf;
+    await glide(old, pulled(dy), pulled(0), 320, 'cubic-bezier(0.3, 1.3, 0.5, 1)');
+    for (const a of old.getAnimations()) a.cancel();
+    old.style.transform = '';
+    sliding = false;
+  };
+  sheet.addEventListener('touchend', release);
+  sheet.addEventListener('touchcancel', release);
 
   for (const a of links) {
     a.addEventListener('pointerdown', () => load(a.href).catch(() => {}));
