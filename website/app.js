@@ -207,6 +207,9 @@ setupChoices(document.querySelector('main[data-slug]'));
 const sheet = document.querySelector('.sheet');
 if (sheet) {
   const home = document.title;
+  // Fokus aufs Blatt statt aufs X, sonst malt der Browser dort ungefragt den gelben Rahmen. Mit Tab kommt man weiter zum X.
+  sheet.tabIndex = -1;
+  const rest = () => sheet.focus({ preventScroll: true });
   let leaf = sheet.querySelector('.leaf'); // die Karte, die gerade oben liegt
   const [prev, next, now] = ['.prev', '.next', '.now'].map((s) => sheet.querySelector(s));
   const links = [...document.querySelectorAll('.card a')];
@@ -264,7 +267,7 @@ if (sheet) {
     document.title = page.title;
     for (const [button, dir] of [[prev, -1], [next, 1]]) {
       const link = side(dir);
-      if (!link && document.activeElement === button) leaf.querySelector('.close').focus();
+      if (!link && document.activeElement === button) rest();
       button.hidden = !link;
       if (link) load(link.href).catch(() => {}); // Nachbarn schon laden, damit das Wischen sofort klappt
     }
@@ -283,6 +286,7 @@ if (sheet) {
       settle(page);
       now.textContent = '';
       if (!sheet.open) sheet.showModal();
+      rest();
       leaf.querySelector('.scroll').scrollTop = 0;
     }, still);
   };
@@ -344,7 +348,7 @@ if (sheet) {
       leaf.remove();
       leaf = el;
       leaf.inert = false;
-      if (focused) leaf.querySelector('.close').focus({ preventScroll: true }); // sonst reagieren die Pfeiltasten nicht mehr
+      if (focused) rest(); // sonst reagieren die Pfeiltasten nicht mehr
       for (const a of leaf.getAnimations()) a.cancel();
       leaf.style.transform = '';
       current = link;

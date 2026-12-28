@@ -158,6 +158,34 @@ test('Beim Blättern fallen die Zutaten in die Form wie beim Öffnen', async ({ 
   await page.close();
 });
 
+test('X ist beim Öffnen und Blättern nicht markiert, per Tab aber schon', async ({ page, isMobile }) => {
+  await page.goto('');
+  const sheet = page.getByRole('dialog');
+  const outline = () => sheet.locator('.close').last().evaluate((e) => getComputedStyle(e).outlineStyle);
+  await page.locator('.card a').first().focus();
+  await page.keyboard.press('Enter'); // Tastatur: hier malt jeder Browser den Rahmen
+  await expect(sheet).toBeFocused();
+  expect(await outline()).toBe('none');
+  await page.waitForLoadState('networkidle');
+  const name = await sheet.getAttribute('aria-label');
+  await page.keyboard.press('ArrowRight');
+  await expect(sheet).not.toHaveAttribute('aria-label', name);
+  await expect(sheet).toBeFocused();
+  expect(await outline()).toBe('none');
+  if (isMobile) return; // Safari am iPhone springt mit Tab nicht auf Knöpfe
+  await page.keyboard.press('Tab');
+  await expect(sheet.locator('.close')).toBeFocused();
+  expect(await outline()).toBe('solid');
+});
+
+test('X ist auch in der Auswahl im Wochenplan nicht markiert', async ({ page }) => {
+  await page.goto('woche.html');
+  await page.locator('.days button').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.picker')).toBeFocused();
+  for (const s of ['.picker', '.picker .close']) await expect(page.locator(s)).toHaveCSS('outline-style', 'none');
+});
+
 test('Mengen werden richtig umgerechnet', () => {
   for (const [from, factor, to] of [
     ['250 g Penne (½ Packung)', 1.5, '375 g Penne (¾ Packung)'],

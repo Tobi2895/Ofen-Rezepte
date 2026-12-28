@@ -59,7 +59,9 @@ function choose(day) {
     b.addEventListener('click', () => { picker.close(); put(day, { slug: r.slug, title: r.title, p: store.plan()[day]?.p ?? 2 }); });
     return el('li', {}, b);
   }));
+  picker.tabIndex = -1;
   picker.showModal();
+  picker.focus({ preventScroll: true }); // sonst markiert der Browser das X
   $('.options').scrollTop = 0;
 }
 $('.picker .close').addEventListener('click', () => picker.close());

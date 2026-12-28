@@ -333,7 +333,7 @@ summary { margin-top: 1rem; padding-block: 0.6rem; font-weight: 700; cursor: poi
   transform-origin: 50% 110%;
 }
 .leaf[inert] { transform-origin: 50% 50%; }
-.sheet:focus { outline: none; }
+.sheet:focus, .picker:focus { outline: none; }
 .sheet::backdrop { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 /* touch-action: Hoch und runter scrollt der Browser, seitlich blättern wir selbst */
 .scroll { position: absolute; inset: 0; touch-action: pan-y pinch-zoom; overflow: hidden auto; overscroll-behavior: contain; padding: 0 clamp(1rem, 4vw, 3rem) calc(3rem + env(safe-area-inset-bottom)); }
